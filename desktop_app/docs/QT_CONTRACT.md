@@ -1,0 +1,129 @@
+# Qt interface contract
+
+The standalone Qt Widgets `QMainWindow` supports reviewing local drug-consumption forecasts. The existing Streamlit app and notebooks are separate.
+
+```text
+MainWindow
+  sidebar navigation
+  header: workspace heading, theme
+  QStackedWidget
+    InputsPage: warehouse browser and glossary
+    ForecastPage: load latest and run actions, searchable drug and period selectors, states, summary cards, interactive Matplotlib canvas, QTableView
+    MetricsPage: comparable validation and training results
+    ModelFittingPage: shared model cards for local fine-tuning and fitting
+  FittingDialog: shared medication selection and translucent modal overlay
+  FittingToast: cancellable workflow progress
+```
+
+
+
+Load Latest loads the active saved forecasts for the implemented models, and both forecast actions are disabled during background work.
+
+
+Each compact comparison panel places the total for its selected loaded forecast beside the chart and hides it when no forecast is available. Unmodified charts grow to fill available vertical space; multiple rows share that space and scroll when their minimum heights exceed it.
+
+Comparison panels own their own manual chart height and removal request; the dialog reflows surviving panel widgets without changing their selections. Main and comparison totals are derived from their displayed loaded forecast series.
+
+Comparison chart grips switch that chart from automatic sizing to an independent bounded height. Mouse coordinates are tracked in screen space as the layout moves; the focusable grip offers Up and Down arrow key access to the same bounds.
+
+The Metrics page owns its medication selection by GPO key. MainWindow supplies the loaded forecast results and catalog after worker results, catalog updates, and fitting changes; forecast workbook tag changes reload through the existing worker. The validation and training tables and charts use the same split-specific data. Missing model, split, or metric values are unavailable, including ensemble training when only individual model training scores exist. No medication is selected for unmatched search text. Six independently scaled plots per split preserve metric colors, pointer tooltips, theme support, and horizontal scrolling. The page uses vertical scrolling on smaller windows and switches views immediately. Fine-tuning and fitting share the same responsive cards, overlay and progress UI. Their status is independent. Simulation workflows do not persist results.
+
+The Data Warehouse `WarehouseBrowser` exposes the fixed `desktop_app/consumption_data`, `desktop_app/model_parameters`, `desktop_app/existing_contract`, and `desktop_app/forecast_results` collections in source runs and per-user application data collections in Nuitka builds. A `QFileSystemModel` loads each collection asynchronously; a proxy filters its files. The browser owns navigation and file actions, and persists tags in an atomic JSON file in the active warehouse root. Tag changes are sent to `ForecastController`, which owns the current tagged paths and displays counts in Forecasting. Rename preserves tags and delete removes them; errors are shown in the browser. Downloads run in a `QThreadPool` worker and report success or failure through signals. The local workflow reads the tagged monthly consumption file and latest model artifacts. The glossary remains below the browser; the forecast drug selector is on the Forecasting page.
+
+Warehouse cards use a custom delegate for consistently spaced icons and file names in grid and list views. Pointer hover gives an immediate shadow and hand cursor; selected and keyboard-focused cards keep the theme surface and use an outlined border. Icon backgrounds and the file action menu follow the active light or dark theme.
+
+The Alerts page owns the reporting year, adjustable threshold and per-medication model choices; an `AlertsModel` and sort/filter proxy expose the resulting rows. Its embedded window-modal overlay uses a translucent backdrop and owns independently selectable medication panels. Model changes update all panels for the same medication and the table. Escape closes the overlay and focus returns to the table. The small fixture set is loaded on the next Qt event-loop turn; errors and empty results are displayed in the page. No filesystem or network work is performed by this page.
+
+Alert calculations live in `alerts.py`. A complete yearly forecast is required for the annual total and balance, and the latter subtracts all available actual months. Discrepancies only use months containing both a forecast and actual. A zero matched forecast with nonzero actual is flagged without a percentage; missing months are never treated as zero. The 20% default is an explicitly labeled, adjustable assumption. Forecasts, updated actuals, contracts and validation scores are illustrative fixtures; connecting the warehouse or forecast service remains future work.
+
+The Alerts state delegate renders labeled red High Demand, yellow Low Demand, green Normal, and neutral Unavailable badges. The default view retains only significant deviations; The All medications filter includes normal and unavailable records. The threshold dialog edits optional per-medication overrides for both directions. Overrides are stored in per-user Qt settings; removing an override returns that medication to the adjustable default, and a save failure is reported. The Alert page owns those settings and the saved in-session detail layout. The overlay retains selected medications, per-medication models, panel chart heights, scroll position, and maximize/restore state when reopened. Chart grips provide mouse and keyboard height adjustments. Historical data is dated separately from the reporting year and drawn blue; forecast is green and updated actual is yellow. Missing periods create gaps and are never invented.
+
+The Alerts table tracks pointer hover by row and paints a neutral full-row highlight; selection uses a neutral row color with no per-cell focus boxes. Keyboard row navigation and activation remain available. Alert charts display a guide, highlighted marker, and tooltip for the nearest available monthly historical, forecast, or actual point. Alert panels expand their charts to fill available modal height by default; a manual grip adjustment temporarily switches that panel to a fixed height, and reset restores automatic sizing.
+
+Alert detail charts use the comparison panels' compact chart layout, navigation toolbar and adjacent forecast-period total. The total reflects the selected model's full reporting year and is unavailable for incomplete forecasts. Historical and actual series, monthly discrepancies and chart hover labels remain specific to Alerts. Both comparison and alert detail surfaces place their Close action in the top-right header.
+
+Data Preparation uses a background QObject worker to run the Qt-independent preparation module and export the resulting workbook. The page shows progress and errors; the main window stays open until processing finishes.
+
+
+## Local weighted forecasting
+
+
+`LocalForecastController` owns one `QThread`, `LocalForecastWorker`, and cancellation event. The worker invokes Qt-independent `forecast_core.models.weighted_arima_es` functions and signals progress, result, outcome and completion. The main window updates widgets only from signal handlers. The pages disable competing local and fitting starts while the worker is active. Cancel is checked between numerical model fits; closing the window requests cancellation and defers destruction until the thread has finished. Invalid inputs and errors appear in the progress toast; a successful save reports its path, and a successful prediction fills the local result table. Empty fields remain in the dialog with validation text.
+
+
+## Batch warehouse workflow
+
+The warehouse emits its existing tagged-file list. `LocalForecastController` loads the catalog off the UI thread from the sole tagged consumption dataset; the forecast drug dropdown and weighted-model selection dialog use those keys. Tuning and fitting use a selection list and write per-key JSON files into `model_parameters`; latest references are recorded in `.forecast_latest.json`. Run Forecast processes the latest fitted artifacts in a worker and the dropdown selects a result. The manual fitted-model picker is removed. Cancellation remains cooperative between fits and medications; catalog and forecast workers finish before shutdown.
+
+Model-parameter JSON tags represent active per-medication tuning/fitting pointers in `.forecast_latest.json`; other warehouse categories retain generic tags. Index reads and model activation/deactivation run in an `ArtifactTagTask` on `QThreadPool`. A retained task owns its signals until completion, disables duplicate actions, and sends an immutable snapshot or an error to the UI thread. Invalid files leave the index unchanged. A fitting pointer remains independent when tuning changes; when provenance is known and differs, the status reports that fitting is required to use the active tuning. File actions update active pointers and fitted-artifact provenance; deletion clears affected pointers and signals the main window to invalidate loaded results. Changes are blocked while a model or tag update is running.
+
+Model Parameters contains six model directories, created under the active warehouse root for both source and compiled runs. Each model directory contains Tuning and Fitting subfolders for newly created artifacts. Older files remain visible at their original level, including root-level artifacts. Warehouse indexes resolve portable paths relative to the current root, including legacy absolute paths copied from another device.
+
+
+## Saved forecast workbooks
+
+The forecasting page uses an editable, searchable medication selector and a dedicated historical/forecast chart driven by the loaded result; it does not display the example chart as real output. `LocalForecastWorker` runs model forecasts, workbook serialization, and Load Latest on its background thread. Each nonempty successful batch is saved under `forecast_results` and its active path is atomically recorded in `.forecast_results_latest.json`. Load Latest reads each active model workbook without invoking model prediction. The warehouse's existing artifact worker validates and toggles forecast workbook tags independently of model tags; it waits for the task before closing. A second forecast in the same local minute cannot overwrite the existing workbook.
+
+
+## Forecast result layout and comparison
+
+`ForecastPage` presents the searchable medication and forecast horizon, with Compare panels in the header when results are loaded, followed by four cards for forecast period, period total, validation RMSE and the available model, the real historical/forecast chart and the monthly table. Card values and table rows are derived from the same selected loaded result; missing RMSE or classification is shown as unavailable. The four cards reflow to two columns on narrower pages. Comparison panels opened by `MainWindow` receive the currently loaded result mapping and catalog, preserve selections by medication key, and show an explicit empty state when a medication has no loaded result. They do not substitute example forecasts. The optional example comparison dialog remains available only to its existing direct callers.
+
+## TSB local workflow
+
+The existing local worker and cancellation event also run TSB tuning, fitting, forecasting and workbook I/O. The medication dialog and model cards share their existing busy and outcome transitions; TSB reports per-medication failures and checks cancellation during each filtering pass. Run Forecast opens a window-modal, translucent model-selection overlay; the result-card selector switches among loaded forecasts available for the selected medication. Load Latest loads active saved workbooks for all implemented models. `MainWindow` retains loaded results by model for the current session; comparison panels select an independently loaded model. Warehouse activation and result tags are indexed separately by medication and model. Compiled runs use the same per-user warehouse root as other local files.
+
+## Forecast model selection
+
+`ForecastModelsDialog` owns the six checkboxes and tri-state select-all control and returns the selected model IDs. It uses the existing window-modal translucent overlay, closes on Escape, and never starts work until Run forecast is selected. `LocalForecastWorker` processes selected models sequentially on its existing thread, reports unavailable models and per-medication or storage failures, and checks cancellation between models and during prediction. Loaded results remain keyed by model and medication. The forecast card exposes only models with results for the selected medication; changing it updates the summary, chart and table together. Loading active workbooks uses the same background worker.
+
+## Willemain Bootstrap local workflow
+
+The existing medication-selection dialog starts the shared `LocalForecastWorker` on its `QThread`. The worker runs tuning, fitting and forecasting outside the UI thread and sends progress, per-medication errors and outcomes to `MainWindow`. The shared cancellation event is checked during simulation paths and between medications. Existing busy controls, active-file protection and shutdown handling apply. Active artifacts and loaded forecasts are indexed by model and medication. The forecast page and comparison panels show the selected model and point forecasts; interval summaries are retained in workbook metadata but are not rendered.
+
+## Tree model workflows
+
+Random Forest, XGBoost and LightGBM use the existing local medication dialog,
+`LocalForecastWorker` and `QThread` for tuning, fitting and forecasts. Busy,
+progress, cancellation, error and close handling remain shared; cancellation is
+checked between search fits/trials and recursive forecast steps. Each model has
+its own tuning and fitting tags and forecast workbook tag. Loaded forecasts
+participate in the model selector and comparison panels.
+
+Tree tuning uses the first 36 monthly observations, with the first seven used
+as lag history, and three chronological splits of the remaining 29 rows. CV
+scores one-step predictions using observed preceding lags. The next 12 months
+are held out for recursive validation; fitting uses the selected consecutive monthly series.
+Future forecasts recursively feed predictions back into lags. The notebook's
+seasonal RBFs, Singapore public-holiday indicator and lag periods are used;
+school-vacation intervals are read from `desktop_app/misc/sg_school_holiday.csv`.
+Each new artifact snapshots the calendar; predictions outside its covered years
+require an updated calendar and a new tuning and fitting run. Existing version 1
+tree artifacts retain their original features. JSON fitted
+artifacts retain parameters, seed, feature version and history and rebuild the
+estimator on prediction, avoiding executable serialized model files.
+
+## Model settings and Run All
+
+The model pages expose View Logs, which opens `RunHistoryDialog` as a centered,
+window-modal translucent overlay. The history list opens a report in the same
+overlay, with Back and Escape navigation. Its `ResultModel` owns the immutable
+report rows and a proxy filters status, model and medication. A scroll area
+keeps the panel usable in smaller windows. The local worker owns run timing and
+writes a versioned JSON report after work finishes; it sends a separate warning
+signal if storage fails. Batch cancellation carries completed and unprocessed
+rows on the cancellation exception, preserving existing cancellation behavior.
+
+Each model card opens `ModelSettingsDialog`, a centered, size-bounded window-modal overlay. The settings content scrolls on smaller windows while the close and action controls remain visible; the translucent backdrop is unchanged.
+`ModelSettings` owns the persistent per-model tuning configuration in QSettings;
+the shared `forecast_core.training.config` module validates it before save or use.
+Valid edits are saved when the overlay closes, and invalid edits keep it open.
+The fitting overlay edits a separate per-model all-months or inclusive month range in QSettings. Month and year controls are keyboard accessible, invalid edits stay open, and Restore defaults saves only the current model’s fitting selection. Proceeding opens the existing medication-selection overlay.
+
+`LocalForecastWorker` remains the sole owner of background model work. Run All
+uses its existing QThread and cancellation event, iterating models in card order
+and medications alphabetically. Progress signals identify the current pair;
+the main window owns the persistent completion summary. A failed pair does not
+stop later pairs. Cancellation preserves completed artifacts and reports remaining
+pairs as unprocessed. Model and warehouse controls remain disabled while running;
+closing the main window requests cancellation and waits for the worker.

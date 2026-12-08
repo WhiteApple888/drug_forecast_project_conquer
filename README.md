@@ -1,0 +1,122 @@
+# Drug consumption forecasting workspace
+
+This repository contains a local Qt desktop application for preparing drug consumption data, tuning and fitting forecasting models, and reviewing monthly forecasts. It supports Weighted ARIMA_ES, Willemain Bootstrap, TSB, Random Forest, XGBoost and LightGBM. Model work runs in the background; results and model files are stored locally.
+
+## Prerequisites and installation
+
+You need Python 3.10 or later, a graphical desktop environment and access to a terminal. From the repository root, create a virtual environment and install the desktop dependencies:
+
+```sh
+python3 -m venv .venv-desktop
+source .venv-desktop/bin/activate
+python -m pip install -r desktop_app/requirements.txt
+```
+
+On Windows, activate it with `.venv-desktop\Scripts\activate` instead of the `source` command. The separate `pyproject.toml` describes a broader notebook environment and specifies Python 3.13; the desktop installation above uses its own requirements file.
+
+## Launch
+
+With the environment activated, run this from the repository root:
+
+```sh
+python -m desktop_app.main
+```
+
+Use the sidebar to move between Data Preparation, Data Warehouse, Hyperparameters, Model Fitting, Forecasting, Metrics and Alerts. The application shows progress and errors for background work. Closing during a model run requests cancellation and waits for the current operation to finish.
+
+## Prepare and import data
+
+### 1. Prepare source files
+
+If you already have a suitable long-format monthly dataset, skip to the next section. Otherwise, open **Data Preparation** and select:
+
+- One or more GSM `.txt` files. The parser expects a pipe-separated GSM export with a header including `Plant`, `Sloc`, `Movement T`, `Material Code`, `Material D`, `Qty`, `Pstng Date`, `Mat. doc.`, `Reason`, `Remarks` and `Receipient`. Posting dates use `DD.MM.YYYY`. The parser recognizes specific plant names and movement types; see [GSM processing](forecast_core/preparation/gsm.py).
+- A drug master Excel workbook (`.xlsx` or `.xls`) with `ITEM_CODE`, `ITEM_NAME` and `REMARKS` columns on its first sheet.
+- A GPO requirement-form Excel workbook (`.xlsx` or `.xls`). The first sheet must have a recognizable header including `S/N` and `Description`, code columns for GPO and SDD, and a `Remarks` column. See the small input examples in [the preparation test](forecast_core/tests/test_preparation.py).
+
+Choose **Prepare and export** and select a destination for the `.xlsx` workbook. The application infers the date range from valid GSM posting dates and runs all preparation stages. Review the status and the workbook's `gpo_validated` sheet for rows needing master or GPO updates; correct the source data and prepare again as needed. The workbook also contains `drug_master`, `daily_consumption`, `weekly_consumption` and `monthly_consumption` sheets.
+
+**The exported monthly sheet is a wide table, not the long-format forecast input.** It cannot be tagged directly as the monthly dataset for forecasting. The repository's [preparation notebook guide](model%20training/2.1README.md) describes matching contract histories and reshaping monthly data. Its notebook uses hard-coded Windows network paths and expects separate pivot inputs, so it requires adaptation and is not a documented one-click conversion of the desktop workbook. A suitable long-format dataset must be prepared and checked separately.
+
+### 2. Check the monthly forecast input
+
+Use a CSV or Excel file (`.csv`, `.xlsx`, or `.xls`); for Excel, the application reads the first sheet. It needs one row per medication and month, with these columns:
+
+```csv
+GPO_Key,Date,Consumption,Pivot_Type
+example-drug,01/01/2020,120,monthly
+example-drug,01/02/2020,115,monthly
+```
+
+This illustrates the format only; two rows are insufficient for the default tuning settings. `GPO_Key` identifies the medication, `Date` is parsed day-first, and `Consumption` is numeric and finite. If `Pivot_Type` is present, its values must be `monthly`. Each key must have unique, consecutive months; resolve missing months and duplicate contract-period records before importing. Some models reject negative consumption.
+
+Default tuning uses 36 training months followed by 12 validation months, so provide at least 48 consecutive months per medication for those defaults. Other settings can change the required history. If `contract_start` is supplied, it must be a consistent valid date for that key and every observation must precede its start month. Optional `contract_end` and `SBA_Category` can supply metadata.
+
+The repository includes an [example monthly model input](model%20training/data/for%20model%20training/prepared%20model%20training%20data/sba_monthly_gpo%20based.csv). It contains real notebook outputs with known data-quality and contract-date limitations; see the [notebook guide](model%20training/2.1README.md) before relying on it.
+
+### 3. Add files to the warehouse
+
+1. Open **Data Warehouse → Consumption Data**, select **Open folder**, and copy your prepared monthly file into the folder.
+2. Return to the application and use the file's **⋯ → Tag for forecast**. Tag exactly one consumption file. Its `GPO_Key` values populate the medication selectors.
+3. To keep existing contract files with the workspace, open **Existing Contracts**, use **Open folder** to copy them in, and tag them using the file menu. The repository does not define an input format or an automatic contract import for forecasting: tagged contract files are organized in the warehouse but are not read to set forecast horizons. Contract metadata in the monthly dataset is handled separately as described above.
+
+The warehouse displays its active path. From source, its folders are under `desktop_app/`; they are created when opened if missing. The **⋯** menu or **File actions** also offers rename, download and delete.
+
+## Tune, fit and forecast
+
+1. Open **Hyperparameters**, choose a model and review its settings. Defaults are available; settings are saved separately for each model. Select the medications and start tuning. **Run All** processes models and medications sequentially and reports individual failures.
+2. Open **Model Fitting**, choose the model and the fitting window (all available months or an inclusive month range), then select medications and start fitting. Repeat for the models you want to use. Fitting requires the active tuning artifact for the same medication, model and matching dataset.
+3. Open **Forecasting**, set **Months Ahead**, choose **Run forecast**, select one or more models and start the run. Forecasts start in the month after the fitted history ends; the horizon is set here, not derived from the contract.
+4. Search for a medication and choose a loaded **Forecast Model** to see its summary, chart and monthly table. **Compare panels** lets you compare loaded forecasts. **Metrics** displays available training and validation metrics for loaded results; missing values are shown as unavailable. **Alerts** currently uses illustrative data, not live warehouse data.
+5. To return to saved forecasts later, choose **Load Latest**. In **Data Warehouse → Forecast Results**, an older workbook can be made active through **⋯ → Tag as active**. The same action in **Model Parameters** can activate an older tuning or fitting JSON file for its medication and model.
+
+Tuning searches model settings using historical data and validation scores. Fitting uses the selected settings and fitting window to prepare a model for forecasting. Tune and fit before the first forecast for each model and medication. Retune and refit when the input dataset changes, or when you want to use new tuning settings; refit after changing the active tuning artifact or fitting window. Active tuning and fitting files are tracked separately. Validation scores used to select settings are not an unbiased final test of performance.
+
+## Results and local files
+
+For source runs, the warehouse is under `desktop_app/`:
+
+| Folder | Contents |
+| --- | --- |
+| `consumption_data/` | Monthly datasets copied in by the user |
+| `existing_contract/` | Contract files copied in by the user |
+| `model_parameters/<model>/tuning/` and `fitting/` | Timestamped per-medication JSON artifacts |
+| `forecast_results/` | Timestamped Excel forecast workbooks |
+| `logs/` | JSON reports for tuning, fitting and forecasting runs; open them with **View Logs** |
+
+A successful forecast batch saves an `.xlsx` workbook per model, with `Model_Summary` and `Values` sheets and a hidden snapshot used by **Load Latest**. Editing only the visible sheets does not change the reloaded snapshot. Use the warehouse's **Download** action to copy a result to a location of your choice. New artifacts and workbooks become active automatically. Names use local time to the minute and existing files are not overwritten; wait until the next minute if a name collides.
+
+Model artifacts and workbooks can contain consumption history and model information and are not encrypted. Keep the hidden warehouse index files when copying a complete warehouse. In compiled builds, the code uses a per-user application-data location instead; the warehouse displays the effective path. A standalone compiled build has not been validated by the project.
+
+## Troubleshooting
+
+- **No medications or forecast input error:** Check that exactly one consumption file is tagged, that the catalog has finished loading, and that the first sheet or CSV contains `GPO_Key`, `Date` and `Consumption` in long format. The Data Preparation workbook alone is not that input.
+- **Missing, duplicate or insufficient months:** Check each key's consecutive monthly history, contract-period identity and dates. Default tuning needs 48 months; custom training and validation windows have their own requirements.
+- **Fitting fails or uses old settings:** Check the active tuning artifact and dataset match, then fit again. Activating a different tuning file does not automatically replace an existing fitted file.
+- **A forecast is missing after restarting:** Use **Load Latest** and check the active workbook in Forecast Results. Check **View Logs** and the per-medication run errors if a batch partly failed.
+- **Tree model calendar error:** Random Forest, XGBoost and LightGBM use the bundled Singapore school calendar. Forecasting outside its covered years requires updating it and running tuning and fitting again; see [calendar notes](desktop_app/misc/README.md).
+- **Preparation finds no records or codes:** Check the GSM export layout, supported plants and posting dates, and review the validation status for missing or unmatched GPO and master codes.
+- **A run takes a long time or cancellation appears delayed:** Tuning can be CPU-intensive. Cancellation is cooperative and may wait for the current numerical fit. Check progress and **View Logs** for the outcome.
+
+## Repository structure
+
+```text
+README.md                 This user guide
+desktop_app/             Qt application, screens, workers, assets and desktop tests
+   main.py                Application entry point
+   ui/                    Pages and dialogs
+   requirements.txt       Desktop Python dependencies
+   misc/                  School-holiday calendar and its notes
+   docs/QT_CONTRACT.md    Detailed Qt workflow and implementation notes
+forecast_core/           Qt-independent preparation, models, training and storage
+   preparation/           GSM, drug master, GPO and consumption processing
+   models/                Forecast model implementations
+   training/              Settings, tuning, fitting and evaluation
+   forecasting/           Prediction orchestration
+   storage/               Warehouse indexes, batch work and workbook persistence
+   tests/                 Core tests
+model training/          Research notebooks, their guides and example data/results
+pyproject.toml, uv.lock  Broader project environment and dependency lock
+```
+
+The desktop screens collect selections and show results; the controller and background worker coordinate operations without blocking the interface. The core preparation modules transform source data, model and training modules tune and fit each series, and storage modules save artifacts, active references and forecast workbooks. Forecasting and Metrics read the loaded results; Alerts is a separate illustrative workflow. For detailed model behavior and limitations, see the existing [desktop guide](desktop_app/README.md) and [Qt contract](desktop_app/docs/QT_CONTRACT.md); some introductory statements in the desktop guide describe older model availability, so consult its later sections and the code for current behavior.

@@ -1,0 +1,40 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments & secrets
+.venv/
+.env
+.env.*
+
+# Build & distribution artifacts
+build/
+dist/
+wheels/
+*.egg-info/
+
+# OS & Editor files
+.DS_Store
+.vscode/
+.idea/
+
+# Model training data and generated application files
+/model training/
+/desktop_app/misc/*
+!/desktop_app/misc/.gitkeep
+/desktop_app/consumption_data/*
+!/desktop_app/consumption_data/.gitkeep
+/desktop_app/existing_contract/*
+!/desktop_app/existing_contract/.gitkeep
+/desktop_app/forecast_results/*
+!/desktop_app/forecast_results/.gitkeep
+/desktop_app/logs/*
+!/desktop_app/logs/.gitkeep
+/desktop_app/model_parameters/*/fitting/*
+!/desktop_app/model_parameters/*/fitting/.gitkeep
+/desktop_app/model_parameters/*/tuning/*
+!/desktop_app/model_parameters/*/tuning/.gitkeep

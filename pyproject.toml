@@ -1,0 +1,28 @@
+[project]
+name = "project_conquer"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "chronos-forecasting>=2.0",
+    "darts>=0.48.1",
+    "holidays>=0.109",
+    "ipykernel>=7.4.0",
+    "joblib>=1.6.0",
+    "jupyterlab>=4.6.6",
+    "lightgbm>=4.7.0",
+    "matplotlib>=3.8,<4",
+    "numpy>=2.3.5",
+    "openpyxl>=3.1.5",
+    "optuna>=5.1.0",
+    "pandas>=3.1.2",
+    "pyside6>=6.7,<7",
+    "python-dateutil>=2.9.0.post0",
+    "scikit-learn>=1.4",
+    "scipy>=1.18.1",
+    "seaborn>=0.13.2",
+    "statsmodels>=0.15.0",
+    "streamlit>=1.67.0",
+    "torch>=2.15.0",
+    "xgboost>=3.4.1",
+    "xlrd>=2.0.2",
+]
