@@ -8,8 +8,10 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import TimeSeriesSplit
+import optuna
 
 from forecast_core.models import tree
+from forecast_core.training.config import defaults
 from forecast_core.storage.batch import run_batch, forecast_batch, toggle_active_artifact
 from forecast_core.storage.forecast_results import save_forecast, load_forecast, toggle_forecast
 
@@ -81,16 +83,81 @@ class TreeTests(unittest.TestCase):
         old_fit = adapter.fit(self.data, 'drug', legacy)
         self.assertEqual(len(adapter.predict(old_fit, 2)['values']), 2)
 
-    def test_cancel_stops_between_random_forest_search_fits(self):
-        checks = 0
-        def cancel():
-            nonlocal checks
-            checks += 1
-            return checks > 1
-        series, _ = tree.load_series(self.data, 'drug')
-        x, y = tree._matrix(series.iloc[:36])
-        with self.assertRaises(tree.Cancelled):
-            tree.random_forest._search(x, y, cancel, None)
+    def test_random_forest_optuna_search(self):
+        config = defaults('random_forest')
+        config.update(trials=6, cv_splits=2, seed=17, n_estimators=[1, 3],
+                      min_samples_split=[2, 4], min_samples_leaf=[1, 2],
+                      max_depth=[None, 3], max_features=['sqrt', None], bootstrap=[True, False])
+        x = np.arange(12).reshape(-1, 1)
+        y = np.arange(12, dtype=float)
+        fits = []
+        class Estimator:
+            def __init__(self, params, seed):
+                self.params, self.seed = params.copy(), seed
+            def fit(self, features, targets):
+                fits.append((self.params, self.seed, features[:, 0].copy()))
+            def predict(self, features):
+                return np.full(len(features), self.params['n_estimators'])
+        progress = []
+        studies = []
+        create_study = optuna.create_study
+        def capture_study(**kwargs):
+            study = create_study(**kwargs)
+            studies.append(study)
+            return study
+        with patch.object(tree.random_forest, '_estimator', side_effect=Estimator), patch.object(optuna, 'create_study', side_effect=capture_study):
+            params, score = tree.random_forest._search(x, y, None, lambda done, total: progress.append((done, total)), config)
+            repeat, repeat_score = tree.random_forest._search(x, y, None, None, config)
+        self.assertEqual((params, score), (repeat, repeat_score))
+        self.assertEqual(progress, [(i, 6) for i in range(1, 7)])
+        self.assertIsInstance(studies[0].sampler, optuna.samplers.TPESampler)
+        self.assertEqual(len(fits), 2 * config['trials'] * config['cv_splits'])
+        folds = list(TimeSeriesSplit(n_splits=2).split(x))
+        for i, (trial_params, seed, train) in enumerate(fits[:12]):
+            np.testing.assert_array_equal(train, folds[i % 2][0])
+            self.assertEqual(seed, 17)
+            for name in ('n_estimators', 'min_samples_split', 'min_samples_leaf'):
+                self.assertLessEqual(config[name][0], trial_params[name])
+                self.assertLessEqual(trial_params[name], config[name][1])
+            for name in ('max_depth', 'max_features', 'bootstrap'):
+                self.assertIn(trial_params[name], config[name])
+        for trial in studies[0].trials:
+            expected = np.mean([np.mean(abs(y[test] - trial.params['n_estimators'])) for _, test in folds])
+            self.assertAlmostEqual(trial.value, expected)
+        self.assertEqual(params, studies[0].best_params)
+        self.assertEqual(score, studies[0].best_value)
+
+    def test_cancel_stops_between_random_forest_folds_and_trials(self):
+        config = defaults('random_forest')
+        config.update(trials=3, cv_splits=2, n_estimators=[1, 1])
+        x = np.arange(12).reshape(-1, 1)
+        y = np.arange(12, dtype=float)
+        for stop_after in (1, 2):
+            with self.subTest(stop_after=stop_after):
+                fits = []
+                progress = []
+                class Estimator:
+                    def fit(self, features, targets): fits.append(1)
+                    def predict(self, features): return np.zeros(len(features))
+                with patch.object(tree.random_forest, '_estimator', return_value=Estimator()):
+                    with self.assertRaises(tree.Cancelled):
+                        tree.random_forest._search(x, y, lambda: len(fits) >= stop_after,
+                                                   lambda done, total: progress.append(done), config)
+                self.assertEqual(len(fits), stop_after)
+                self.assertEqual(progress, [] if stop_after == 1 else [1])
+
+    def test_random_forest_optuna_artifact_fit_and_forecast(self):
+        adapter = tree.random_forest
+        config = defaults('random_forest')
+        config.update(trials=2, cv_splits=2, n_estimators=[2, 3])
+        tuned = adapter.tune(self.data, 'drug', settings=config)
+        path = self.root / 'tuned.json'
+        adapter.save_artifact(tuned, path)
+        loaded = adapter.load_artifact(path, 'tuning')
+        fitted = adapter.fit(self.data, 'drug', loaded)
+        self.assertEqual(len(adapter.predict(fitted, 2)['values']), 2)
+        self.assertEqual(loaded['selection']['validation_prediction'], 'recursive')
+        self.assertEqual(loaded['parameters'], fitted['parameters'])
 
     def test_recursive_forecast_feeds_predictions_into_lags(self):
         class Echo:

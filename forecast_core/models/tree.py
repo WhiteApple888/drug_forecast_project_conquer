@@ -118,31 +118,24 @@ class TreeModel:
 
     def _search(self, x, y, cancel, progress, settings=None):
         from sklearn.metrics import mean_absolute_error
-        from sklearn.model_selection import RandomizedSearchCV, TimeSeriesSplit
-        from scipy.stats import randint
+        from sklearn.model_selection import TimeSeriesSplit
         from forecast_core.training.config import defaults
         config = settings if settings is not None else defaults(self.MODEL_ID)
         seed = config['seed']
         cv = TimeSeriesSplit(n_splits=config['cv_splits'])
-        if self.MODEL_ID == 'random_forest':
-            distributions = {name: randint(config[name][0], config[name][1] + 1) if name in ('n_estimators', 'min_samples_split', 'min_samples_leaf') else config[name] for name in ('n_estimators', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'max_features', 'bootstrap')}
-            _check(cancel)
-            def score(estimator, features, targets):
-                _check(cancel)
-                return -mean_absolute_error(targets, estimator.predict(features))
-            search = RandomizedSearchCV(self._estimator({}, seed), distributions, n_iter=config['trials'], scoring=score, cv=cv, random_state=seed, n_jobs=1, error_score='raise')
-            search.fit(x, y)
-            _check(cancel)
-            return search.best_params_, float(-search.best_score_)
         import optuna
         def objective(trial):
             _check(cancel)
-            p = {'n_estimators': trial.suggest_int('n_estimators', *config['n_estimators']), 'max_depth': trial.suggest_int('max_depth', *config['max_depth']), 'learning_rate': trial.suggest_float('learning_rate', *config['learning_rate'], log=True), 'subsample': trial.suggest_float('subsample', *config['subsample'])}
-            if self.MODEL_ID == 'xgboost':
-                p['colsample_bytree'] = trial.suggest_float('colsample_bytree', *config['colsample_bytree'])
-                p['min_child_weight'] = trial.suggest_int('min_child_weight', *config['min_child_weight'])
+            if self.MODEL_ID == 'random_forest':
+                p = {name: trial.suggest_int(name, *config[name]) for name in ('n_estimators', 'min_samples_split', 'min_samples_leaf')}
+                p.update({name: trial.suggest_categorical(name, config[name]) for name in ('max_depth', 'max_features', 'bootstrap')})
             else:
-                p['num_leaves'] = trial.suggest_int('num_leaves', *config['num_leaves'])
+                p = {'n_estimators': trial.suggest_int('n_estimators', *config['n_estimators']), 'max_depth': trial.suggest_int('max_depth', *config['max_depth']), 'learning_rate': trial.suggest_float('learning_rate', *config['learning_rate'], log=True), 'subsample': trial.suggest_float('subsample', *config['subsample'])}
+                if self.MODEL_ID == 'xgboost':
+                    p['colsample_bytree'] = trial.suggest_float('colsample_bytree', *config['colsample_bytree'])
+                    p['min_child_weight'] = trial.suggest_int('min_child_weight', *config['min_child_weight'])
+                else:
+                    p['num_leaves'] = trial.suggest_int('num_leaves', *config['num_leaves'])
             scores = []
             for train, test in cv.split(x):
                 _check(cancel)

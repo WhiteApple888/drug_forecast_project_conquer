@@ -36,7 +36,7 @@ If you already have a suitable long-format monthly dataset, skip to the next sec
 
 Choose **Prepare and export** and select a destination for the `.xlsx` workbook. The application infers the date range from valid GSM posting dates and runs all preparation stages. Review the status and the workbook's `gpo_validated` sheet for rows needing master or GPO updates; correct the source data and prepare again as needed. The workbook also contains `drug_master`, `daily_consumption`, `weekly_consumption` and `monthly_consumption` sheets.
 
-**The exported monthly sheet is a wide table, not the long-format forecast input.** It cannot be tagged directly as the monthly dataset for forecasting. The repository's [preparation notebook guide](model%20training/2.1README.md) describes matching contract histories and reshaping monthly data. Its notebook uses hard-coded Windows network paths and expects separate pivot inputs, so it requires adaptation and is not a documented one-click conversion of the desktop workbook. A suitable long-format dataset must be prepared and checked separately.
+**The exported monthly sheet is a wide table, not the long-format forecast input.** It cannot be tagged directly as the monthly dataset for forecasting. If available locally, the preparation notebook guide in `model training/` describes matching contract histories and reshaping monthly data. Its notebook uses hard-coded Windows network paths and expects separate pivot inputs, so it requires adaptation and is not a documented one-click conversion of the desktop workbook. A suitable long-format dataset must be prepared and checked separately.
 
 ### 2. Check the monthly forecast input
 
@@ -52,7 +52,7 @@ This illustrates the format only; two rows are insufficient for the default tuni
 
 Default tuning uses 36 training months followed by 12 validation months, so provide at least 48 consecutive months per medication for those defaults. Other settings can change the required history. If `contract_start` is supplied, it must be a consistent valid date for that key and every observation must precede its start month. Optional `contract_end` and `SBA_Category` can supply metadata.
 
-The repository includes an [example monthly model input](model%20training/data/for%20model%20training/prepared%20model%20training%20data/sba_monthly_gpo%20based.csv). It contains real notebook outputs with known data-quality and contract-date limitations; see the [notebook guide](model%20training/2.1README.md) before relying on it.
+Some local copies of `model training/` contain example monthly model input. These notebook outputs have known data-quality and contract-date limitations; consult the local notebook guide before relying on them. The folder and its data are not tracked in Git.
 
 ### 3. Add files to the warehouse
 
@@ -71,6 +71,34 @@ The warehouse displays its active path. From source, its folders are under `desk
 5. To return to saved forecasts later, choose **Load Latest**. In **Data Warehouse → Forecast Results**, an older workbook can be made active through **⋯ → Tag as active**. The same action in **Model Parameters** can activate an older tuning or fitting JSON file for its medication and model.
 
 Tuning searches model settings using historical data and validation scores. Fitting uses the selected settings and fitting window to prepare a model for forecasting. Tune and fit before the first forecast for each model and medication. Retune and refit when the input dataset changes, or when you want to use new tuning settings; refit after changing the active tuning artifact or fitting window. Active tuning and fitting files are tracked separately. Validation scores used to select settings are not an unbiased final test of performance.
+
+## Forecasting models
+
+The table describes the Qt application's **default search settings**, not the values selected for a particular medication. Settings are configurable; selected parameters, effective settings and actual split dates are recorded in each tuning artifact. Calendar dates for a particular run are not documented here because they depend on the input series. By default, tuning uses the first 36 consecutive months for training and the next 12 for validation; later fitting uses the selected fitting window. See [model settings](forecast_core/training/config.py) and the [model implementations](forecast_core/models/) for details.
+
+| Name | Brief description | Hyperparameter fine-tuning technique | Default time period | Metrics measured | Metric used for selection |
+| --- | --- | --- | --- | --- | --- |
+| Weighted ARIMA_ES | Combines ARIMA and exponential smoothing forecasts using tuned weights. | Grid search over ARIMA and exponential smoothing configurations, followed by a weight grid. | First 36 months training; next 12 months validation. | RMSE, MAE, MAPE, WMAPE, RMSSE and MSSE for each model on training and validation; ensemble validation metrics. | Validation RMSE for each model; validation MAE for ensemble weights. |
+| Willemain Bootstrap | Simulates intermittent demand using occurrence transitions and resampled positive demand. | Grid search over bootstrap count and jitter. | First 36 months training; next 12 months validation. Additional inner evaluation uses the first 24 training months and the next 12. | RMSE, MAE, MAPE, WMAPE, RMSSE and MSSE on validation and inner validation. | Validation RMSE. |
+| TSB | Models intermittent demand by smoothing occurrence probability and positive demand size. | Grid search over alpha and beta. | First 36 months training; next 12 months validation. | RMSE, MAE, MAPE, WMAPE, RMSSE and MSSE on training and validation. | Validation RMSE. |
+| Random Forest | Ensemble of decision trees using lagged demand and calendar features. | Optuna TPE search. | First 36 months training, with 3 chronological cross-validation folds; next 12 months recursive validation. | RMSE, MAE, MAPE, WMAPE, RMSSE and MSSE on training and validation; mean cross-validation MAE. | Mean cross-validation MAE. |
+| XGBoost | Gradient-boosted trees using lagged demand and calendar features. | Optuna TPE search. | First 36 months training, with 3 chronological cross-validation folds; next 12 months recursive validation. | RMSE, MAE, MAPE, WMAPE, RMSSE and MSSE on training and validation; mean cross-validation MAE. | Mean cross-validation MAE. |
+| LightGBM | Gradient-boosted trees using lagged demand and calendar features. | Optuna TPE search. | First 36 months training, with 3 chronological cross-validation folds; next 12 months recursive validation. | RMSE, MAE, MAPE, WMAPE, RMSSE and MSSE on training and validation; mean cross-validation MAE. | Mean cross-validation MAE. |
+
+RMSE is root mean squared error; MAE is mean absolute error; MAPE and WMAPE are mean and weighted mean absolute percentage error; RMSSE and MSSE are scaled error measures. The implementation computes RMSSE as RMSE divided by the mean absolute one-step difference in the training series, and MSSE as MSE divided by the mean squared one-step difference. MAPE excludes zero actual values; percentage or scaled metrics are unavailable when their denominator is zero.
+
+The default search spaces are:
+
+| Model | Tuning technique | Default parameters or search ranges | Default training and evaluation periods | Other details |
+| --- | --- | --- | --- | --- |
+| Weighted ARIMA_ES | Grid search selects ARIMA and exponential smoothing (ES) separately by validation RMSE; a weight grid minimizes ensemble validation MAE. | ARIMA `p`, `d`, `q`: 0–2 each, excluding (0, 0, 0); ES trend and seasonality: none, additive or multiplicative; damping: on/off where a trend exists; seasonal period: 12; weight increment: 0.05. | 36 months training; following 12 months validation for selection and weights. | Multiplicative ES requires positive training values. |
+| Willemain Bootstrap | Grid search minimizes validation RMSE; an additional inner validation is reported for the selected parameters. | Bootstrap counts: 500 or 1,000; jitter standard deviation: 0, 0.01 or 0.05; seed: 42. | 36 months training; following 12 months validation. Inner evaluation uses the first 24 training months and the next 12. | Simulated median forecast with 80% and 95% intervals. |
+| TSB | Grid search minimizes validation RMSE. | Alpha and beta each in {0.05, 0.1, 0.2, 0.3, 0.4, 0.5}. | 36 months training; following 12 months validation. | Intermittent-demand model; initialization uses the training series, so fitted values are not strictly out of sample. |
+| Random Forest | Optuna TPE minimizes mean MAE across chronological cross-validation folds. | `n_estimators`: 100–499; `max_depth`: none, 5, 10, 20 or 30; `min_samples_split`: 2–19; `min_samples_leaf`: 1–9; `max_features`: sqrt, log2 or none; `bootstrap`: true/false. | 36 months training; 3 chronological folds within lagged training rows; following 12 months recursive validation. | 50 trials; seed 42. |
+| XGBoost | Optuna TPE minimizes mean MAE across chronological cross-validation folds. | `n_estimators`: 100–500; `max_depth`: 3–10; `learning_rate`: 0.01–0.3 (log scale); `subsample` and `colsample_bytree`: 0.6–1.0; `min_child_weight`: 1–10. | 36 months training; 3 chronological folds within lagged training rows; following 12 months recursive validation. | 50 trials; seed 42. |
+| LightGBM | Optuna TPE minimizes mean MAE across chronological cross-validation folds. | `n_estimators`: 100–500; `max_depth`: 3–10; `learning_rate`: 0.01–0.3 (log scale); `subsample`: 0.6–1.0; `num_leaves`: 20–100. | 36 months training; 3 chronological folds within lagged training rows; following 12 months recursive validation. | 50 trials; seed 42. |
+
+Tree models use the first seven training observations as lag history. Their cross-validation predictions use observed lags, while the separate validation forecast feeds predictions back recursively. They also require a local Singapore school-holiday calendar at `desktop_app/misc/sg_school_holiday.csv`; it is not tracked in Git. The CSV must have `Start,End` columns with dates in `DD/MM/YYYY` format, at least four intervals for each consecutive covered year, and coverage for the dates being modeled. New tuning artifacts snapshot the calendar.
 
 ## Results and local files
 
@@ -94,29 +122,36 @@ Model artifacts and workbooks can contain consumption history and model informat
 - **Missing, duplicate or insufficient months:** Check each key's consecutive monthly history, contract-period identity and dates. Default tuning needs 48 months; custom training and validation windows have their own requirements.
 - **Fitting fails or uses old settings:** Check the active tuning artifact and dataset match, then fit again. Activating a different tuning file does not automatically replace an existing fitted file.
 - **A forecast is missing after restarting:** Use **Load Latest** and check the active workbook in Forecast Results. Check **View Logs** and the per-medication run errors if a batch partly failed.
-- **Tree model calendar error:** Random Forest, XGBoost and LightGBM use the bundled Singapore school calendar. Forecasting outside its covered years requires updating it and running tuning and fitting again; see [calendar notes](desktop_app/misc/README.md).
+- **Tree model calendar error:** Check the local Singapore school calendar described in [Forecasting models](#forecasting-models). Forecasting outside its covered years requires updating it and running tuning and fitting again.
 - **Preparation finds no records or codes:** Check the GSM export layout, supported plants and posting dates, and review the validation status for missing or unmatched GPO and master codes.
 - **A run takes a long time or cancellation appears delayed:** Tuning can be CPU-intensive. Cancellation is cooperative and may wait for the current numerical fit. Check progress and **View Logs** for the outcome.
 
 ## Repository structure
 
 ```text
-README.md                 This user guide
-desktop_app/             Qt application, screens, workers, assets and desktop tests
-   main.py                Application entry point
-   ui/                    Pages and dialogs
-   requirements.txt       Desktop Python dependencies
-   misc/                  School-holiday calendar and its notes
-   docs/QT_CONTRACT.md    Detailed Qt workflow and implementation notes
-forecast_core/           Qt-independent preparation, models, training and storage
-   preparation/           GSM, drug master, GPO and consumption processing
-   models/                Forecast model implementations
-   training/              Settings, tuning, fitting and evaluation
-   forecasting/           Prediction orchestration
-   storage/               Warehouse indexes, batch work and workbook persistence
-   tests/                 Core tests
-model training/          Research notebooks, their guides and example data/results
-pyproject.toml, uv.lock  Broader project environment and dependency lock
+.
+├── README.md                 This user guide
+├── .gitignore                Exclusions for local data, environments and outputs
+├── desktop_app/              Qt application and desktop tests
+│   ├── main.py               Application entry point
+│   ├── controller.py         Coordinates application operations
+│   ├── ui/, widgets/, models/ Pages, dialogs, widgets and table models
+│   ├── assets/, styles/      Icons, fonts and themes
+│   ├── docs/QT_CONTRACT.md   Qt workflow and implementation notes
+│   ├── requirements.txt     Desktop Python dependencies
+│   └── tests/                Desktop tests
+├── forecast_core/            Qt-independent forecasting code
+│   ├── contracts.py          Shared model contracts
+│   ├── preparation/          Source data processing
+│   ├── models/               Forecast model implementations
+│   ├── training/             Configuration, tuning, fitting and evaluation
+│   ├── forecasting/          Prediction orchestration
+│   ├── storage/              Warehouse, batches and result persistence
+│   └── tests/                Core tests
+├── pyproject.toml            Broader project environment
+└── uv.lock                   Dependency lock
 ```
+
+`model training/` is a separate research folder that may be present locally with notebooks and sensitive data. It is omitted from version control, as are the local warehouse datasets and generated artifacts; it is distinct from the tracked `forecast_core/training/` Python package. Warehouse directories under `desktop_app/` contain tracked `.gitkeep` placeholders, while their local contents are excluded; `desktop_app/misc/` likewise tracks only a placeholder. Sensitive data should remain outside version control: `.gitignore` does not automatically exclude every possible location or filename. Do not assume ignored files will be present in a fresh checkout.
 
 The desktop screens collect selections and show results; the controller and background worker coordinate operations without blocking the interface. The core preparation modules transform source data, model and training modules tune and fit each series, and storage modules save artifacts, active references and forecast workbooks. Forecasting and Metrics read the loaded results; Alerts is a separate illustrative workflow. For detailed model behavior and limitations, see the existing [desktop guide](desktop_app/README.md) and [Qt contract](desktop_app/docs/QT_CONTRACT.md); some introductory statements in the desktop guide describe older model availability, so consult its later sections and the code for current behavior.
