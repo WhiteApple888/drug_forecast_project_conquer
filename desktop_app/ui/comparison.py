@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt, QEvent, QPropertyAnimation, QEasingCurve, QPointF
 from PySide6.QtGui import QColor, QIcon, QPainter
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QWidget,
     QComboBox, QPushButton, QScrollArea, QSizePolicy, QLayout)
-from ..forecast_models import MODEL_LABELS
+from ..forecast_models import MODEL_LABELS, comparable_forecast_scores
 from ..mock_data import DRUGS, MODEL_NAMES, MOCK_OUTPUTS, METRICS
 from ..widgets.common import card, card_layout, label
 from ..widgets.chart import ForecastChart
@@ -80,12 +80,12 @@ class ComparisonOverlay(QDialog):
             dialog.add_panel()
             panel = dialog.panels[-1]
             if self.real_results:
-                model_index = panel.model.findData(saved.get("model_id")) if saved.get("model_id") else saved["model"]
-                if 0 <= model_index < panel.model.count():
-                    panel.model.setCurrentIndex(model_index)
                 index = panel.picker.findText(saved["search"], Qt.MatchFlag.MatchExactly)
                 panel.picker.setCurrentIndex(index)
                 if index < 0: panel.picker.setEditText(saved["search"])
+                model_index = panel.model.findData(saved.get("model_id")) if saved.get("model_id") else saved["model"]
+                if 0 <= model_index < panel.model.count():
+                    panel.model.setCurrentIndex(model_index)
             else:
                 panel.model.setCurrentIndex(saved["model"])
                 panel.picker.setCurrentIndex(saved["drug"])
@@ -283,7 +283,7 @@ class ComparisonPanel(QWidget):
     def _show_empty(self, message):
         self.result.hide(); self.resize_handle.hide()
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        self.status.setText(message)
+        self.status.setText(message); self.status.setStyleSheet('')
         self.layout_changed.emit()
 
     def update_result(self, index=None):
@@ -292,6 +292,13 @@ class ComparisonPanel(QWidget):
             if not key:
                 self._show_empty("Search for a medication to view its forecast.")
                 return
+            available = {model_id: results for model_id, results in self.model_results.items() if key in results}
+            comparable = comparable_forecast_scores(available, key)
+            if key != getattr(self, '_selected_drug', None):
+                self._selected_drug = key
+                choice = min(comparable, key=comparable.get) if comparable else next(iter(available), None)
+                if choice is not None:
+                    self.model.blockSignals(True); self.model.setCurrentIndex(self.model.findData(choice)); self.model.blockSignals(False)
             result = self.model_results.get(self.model.currentData(), {}).get(key)
             if not result:
                 self._show_empty("No loaded forecast is available for this medication.")
@@ -301,6 +308,14 @@ class ComparisonPanel(QWidget):
             dataset = result.get('dataset')
             classification = result.get('category') or (dataset.get('category') if isinstance(dataset, dict) else None)
             detail = f"RMSE {rmse:,.3f}" if rmse is not None else "Validation RMSE unavailable"
+            score = comparable.get(self.model.currentData())
+            if score is not None:
+                lowest = score == min(comparable.values())
+                detail += ' · lowest' if lowest else ' · not lowest'
+                self.status.setStyleSheet('color: #16824c;' if lowest else 'color: #c43b44;')
+            else:
+                detail += ' · comparison unavailable'
+                self.status.setStyleSheet('')
             self.status.setText(f"{classification} · {detail}" if classification else detail)
             total = sum(result['values'])
             self.total.setText(f"{total:,.3f}".rstrip('0').rstrip('.'))

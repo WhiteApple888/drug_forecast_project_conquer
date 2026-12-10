@@ -3,6 +3,13 @@ QMainWindow, QScrollArea, QScrollArea > QWidget > QWidget, QStackedWidget { back
 QFrame#sidebar { background: #080909; border-right: 1px solid #303030; }
 QFrame#header { background: #1b1b1b; border-bottom: 1px solid #303b3d; }
 QFrame#card { background: #1b1b1b; border: 1px solid #353535; border-radius: 10px; }
+QFrame#alertsFileCard { background: #192320; border: 1px dotted #6c9d8c; border-radius: 10px; }
+QLabel#alertsFileIcon { background: #25463b; color: #8de1bd; border-radius: 8px; padding: 4px 9px; font-size: 21px; font-weight: 700; }
+QLabel#alertsFileName { color: #afc8c1; font-size: 12px; }
+QPushButton#alertsFileButton { background: #263c35; color: #b9eedc; border: 1px solid #4e7c6c; font-weight: 700; }
+QPushButton#alertsFileButton:hover { background: #315246; border-color: #83c9ae; }
+QPushButton#alertsFileButton:pressed { background: #1d3830; }
+QPushButton#alertsFileButton:disabled { color: #728780; background: #26312d; border-color: #394b44; }
 QLabel { background: transparent; }
 QLabel#brand { text-align: left; background: transparent; border: 0px; padding: 0px; color: #8dd5c8; font-size: 17px; font-weight: 800; }
 QLabel#eyebrow { color: #8a9b9e; font-size: 10px; font-weight: 700; }
@@ -113,6 +120,19 @@ QWidget#wizardPage { background: transparent; }
 
 QFrame#alertsSurface { background: #1b1b1b; border: 1px solid #46524f; border-radius: 12px; }
 QDoubleSpinBox { background: #1b1b1b; border: 1px solid #46524f; border-radius: 8px; padding: 8px; min-width: 75px; }
+QDoubleSpinBox#alertsThreshold { padding-right: 28px; }
+QDoubleSpinBox#alertsThreshold::up-button, QDoubleSpinBox#alertsThreshold::down-button { width: 24px; border: 0px; background: transparent; }
+QDoubleSpinBox#alertsThreshold::up-button { subcontrol-origin: border; subcontrol-position: top right; }
+QDoubleSpinBox#alertsThreshold::down-button { subcontrol-origin: border; subcontrol-position: bottom right; }
+QDoubleSpinBox#alertsThreshold::up-arrow { image: url(__ASSETS__/chevron-up.svg); width: 12px; height: 12px; }
+QDoubleSpinBox#alertsThreshold::down-arrow { image: url(__ASSETS__/chevron-down.svg); width: 12px; height: 12px; }
+QDialog#thresholdDialog { background: #1b1b1b; }
+QFrame#thresholdDefaultCard { background: #1d2d27; border: 1px solid #395349; border-radius: 10px; }
+QFrame#thresholdRow { background: #202927; border: 1px solid #3a4a44; border-radius: 8px; }
+QLabel#thresholdName { color: #dceae5; font-weight: 600; }
+QDialog#thresholdDialog QCheckBox::indicator { width: 14px; height: 14px; border: 1px solid #829c93; border-radius: 3px; background: #252f2c; }
+QDialog#thresholdDialog QCheckBox::indicator:checked { background: #0d9275; border-color: #20b994; image: url(__ASSETS__/check.svg); }
+QScrollArea#thresholdScroll, QWidget#thresholdList { background: #1b1b1b; border: 0px; }
 QPushButton#alertsRemove { color: #ffd8d8; background: #642b30; border: 1px solid #a54a52; border-radius: 6px; padding: 0px; min-width: 26px; max-width: 26px; min-height: 26px; max-height: 26px; font-size: 16px; }
 QPushButton#alertsRemove:hover { background: #803740; }
 QTableView#alertsTable { selection-background-color: #354043; selection-color: #ecf7f5; outline: 0; }

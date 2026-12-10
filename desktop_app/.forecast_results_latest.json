@@ -1,8 +1,8 @@
 {
-  "weighted_arima_es": "forecast_results/weighted_arima_es_results_20261209_2051.xlsx",
-  "tsb": "forecast_results/tsb_results_20261209_2051.xlsx",
-  "willemain_bootstrap": "forecast_results/willemain_bootstrap_results_20261209_2051.xlsx",
-  "random_forest": "forecast_results/random_forest_results_20261209_2052.xlsx",
-  "xgboost": "forecast_results/xgboost_results_20261209_2052.xlsx",
-  "lightgbm": "forecast_results/lightgbm_results_20261209_2052.xlsx"
+  "weighted_arima_es": "forecast_results/weighted_arima_es_results_20261210_1026.xlsx",
+  "tsb": "forecast_results/tsb_results_20261210_1026.xlsx",
+  "willemain_bootstrap": "forecast_results/willemain_bootstrap_results_20261210_1026.xlsx",
+  "random_forest": "forecast_results/random_forest_results_20261210_1027.xlsx",
+  "xgboost": "forecast_results/xgboost_results_20261210_1027.xlsx",
+  "lightgbm": "forecast_results/lightgbm_results_20261210_1027.xlsx"
 }

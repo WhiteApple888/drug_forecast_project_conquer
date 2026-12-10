@@ -36,7 +36,7 @@ The Alerts page owns the reporting year, adjustable threshold and per-medication
 
 Alert calculations live in `alerts.py`. A complete yearly forecast is required for the annual total and balance, and the latter subtracts all available actual months. Discrepancies only use months containing both a forecast and actual. A zero matched forecast with nonzero actual is flagged without a percentage; missing months are never treated as zero. The 20% default is an explicitly labeled, adjustable assumption. Forecasts, updated actuals, contracts and validation scores are illustrative fixtures; connecting the warehouse or forecast service remains future work.
 
-The Alerts state delegate renders labeled red High Demand, yellow Low Demand, green Normal, and neutral Unavailable badges. The default view retains only significant deviations; The All medications filter includes normal and unavailable records. The threshold dialog edits optional per-medication overrides for both directions. Overrides are stored in per-user Qt settings; removing an override returns that medication to the adjustable default, and a save failure is reported. The Alert page owns those settings and the saved in-session detail layout. The overlay retains selected medications, per-medication models, panel chart heights, scroll position, and maximize/restore state when reopened. Chart grips provide mouse and keyboard height adjustments. Historical data is dated separately from the reporting year and drawn blue; forecast is green and updated actual is yellow. Missing periods create gaps and are never invented.
+The Alerts state delegate renders labeled red High Demand, yellow Low Demand, green Normal, and neutral Unavailable badges, with subdued backgrounds in dark mode. The discrepancy cell uses the same status colors, a directional arrow, and a signed percentage; its tooltip gives only the exact matched-month quantity. Search, year, and demand filters sit together beside the actions, wrapping above them at narrower widths. The default All filter includes unavailable records; the other filters select a demand status. Rows are ordered by status, descending percentage magnitude, and medication name, with unavailable records last. A nonzero discrepancy against a zero forecast has unbounded magnitude and sorts first within its status. The threshold dialog edits optional per-medication overrides for both directions. Overrides are stored in per-user Qt settings; removing an override returns that medication to the adjustable default, and a save failure is reported. The Alert page owns those settings and the saved in-session detail layout. The overlay retains selected medications, per-medication models, panel chart heights, scroll position, and maximize/restore state when reopened. Chart grips provide mouse and keyboard height adjustments. Historical data is dated separately from the reporting year and drawn blue; forecast is green and updated actual is yellow. The chart connects December history to January actual only when both are available. Missing periods create gaps and are never invented.
 
 The Alerts table tracks pointer hover by row and paints a neutral full-row highlight; selection uses a neutral row color with no per-cell focus boxes. Keyboard row navigation and activation remain available. Alert charts display a guide, highlighted marker, and tooltip for the nearest available monthly historical, forecast, or actual point. Alert panels expand their charts to fill available modal height by default; a manual grip adjustment temporarily switches that panel to a fixed height, and reset restores automatic sizing.
 
@@ -127,3 +127,39 @@ the main window owns the persistent completion summary. A failed pair does not
 stop later pairs. Cancellation preserves completed artifacts and reports remaining
 pairs as unprocessed. Model and warehouse controls remain disabled while running;
 closing the main window requests cancellation and waits for the worker.
+## Alerts input and state
+
+The existing `MainWindow` contains an `AlertsPage` in its central stacked widget.
+The page owns selected input paths, the validated latest consumption observations,
+the reporting year, model selections and threshold settings. `MainWindow` supplies
+its active `forecast_results_by_model` to the page when forecasts change; the
+existing forecast store remains authoritative. `AlertsModel` and the forecast
+detail panels read the same calculation function and thresholds.
+
+Alert row activation opens a single `AlertPanel` with a static medication name;
+the Compare panels action opens a separate `AlertsOverlay` workspace. Comparison
+panel codes, models, chart heights, scroll position, and maximized state are saved
+in QSettings and restored when the workspace is reopened, including after restart.
+Promoting a single chart to comparison retains its medication and model alongside
+previous comparison panels. Panels draw from the same selected consumption and
+forecast calculation as the grid.
+
+The page displays file selection and missing-file guidance until both inputs are
+valid, then replaces the file cards with a Reselect files action. `FileSelectionOverlay`
+shows the current names and replacement actions above a translucent backdrop; it
+owns no file state, and failed replacements retain the page's valid inputs.
+`InputLoader` runs CSV/Excel reading and validation in the global Qt thread
+pool and delivers a result or error through `LoadSignals`; a failed replacement
+keeps the prior selection. The page displays loading, validation error, missing
+forecast, empty-filter and loaded states. Threshold edits live in the dialog until
+Save, and QSettings persists the default and medication overrides. Threshold rows
+keep the percentage input visible beside the medication at narrow sizes; changing
+that input enables its custom override, while clearing the checkbox restores the
+default. Negative
+consumption months are included as recorded in comparisons and charts. Contract
+quantities are not used; forecast remaining means annual forecast less recorded
+consumption, not remaining contract quantity.
+
+Alerts configuration is owned by `AlertsPage` and stored as one versioned Qt setting, retaining the previous threshold settings on first use. A medication's explicit model identifier is shared by the table and all detail panels. Default model selection requires valid RMSE values with matching validation periods and forecast horizons; if no recommendation can be established, the forecast is unavailable until a model is selected. An unavailable saved model remains configured and falls back to the default recommendation when one exists. The Thresholds dialog previews and confirms a complete configuration replacement; exported files use medication and model identifiers. The page records the last imported file and time, and reports persistence errors. Configuration files are local; there is no synchronization. Configuration files are small local JSON files read and written by the dialog; consumption and contract files continue to load in the existing thread-pool workers.
+
+Forecasting chooses the lowest validation RMSE on first display of a medication's loaded results when the scored models have matching validation dates and forecast horizons. The user may switch models; the model card shows the selected RMSE and labels it lowest or not lowest with green or red text. When scores cannot be compared, the card reports that state without a ranking color.

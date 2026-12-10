@@ -1,23 +1,43 @@
 """Alerts table and focused, multi-panel forecast detail overlay."""
 from calendar import month_abbr
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
-from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QSortFilterProxyModel, QSettings, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPalette
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDoubleSpinBox,
-    QCheckBox, QFrame, QGridLayout, QHeaderView, QHBoxLayout, QLineEdit, QPushButton, QScrollArea,
-    QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget, QSizePolicy)
+from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QObject, QRunnable, QSortFilterProxyModel, QSettings, QThreadPool, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QComboBox, QDialog, QDoubleSpinBox,
+    QCheckBox, QFileDialog, QFrame, QGridLayout, QHeaderView, QHBoxLayout, QLineEdit, QListView, QPushButton, QScrollArea, QLayout,
+    QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget, QSizePolicy, QMessageBox)
 
-from ..alerts import best_model, calculate, demand_state, sample_medications, valid, months_for
+from ..alerts import best_model, calculate, demand_state, sample_medications, valid, valid_consumption, months_for
+from ..alert_config import make_config, read_config, validate_config
+from ..alert_inputs import load_contract, load_consumption, build_medications
 from ..widgets.chart import ForecastChart, HISTORY_COLOR, FORECAST_COLOR, _smooth
 from ..widgets.resize_handle import ChartResizeHandle
 from ..widgets.common import card, card_layout, label
+from .fitting import FittingToast
 
 MONTHS = tuple(month_abbr[i] for i in range(1, 13))
+
+
+class LoadSignals(QObject):
+    finished = Signal(str, str, object, str)
+
+
+class InputLoader(QRunnable):
+    def __init__(self, kind, path):
+        super().__init__(); self.kind = kind; self.path = path; self.signals = LoadSignals()
+
+    def run(self):
+        try:
+            result = (load_contract if self.kind == 'contract' else load_consumption)(self.path)
+            self.signals.finished.emit(self.kind, self.path, result, '')
+        except Exception as exc:
+            self.signals.finished.emit(self.kind, self.path, None, str(exc))
 
 
 def qty(value):
@@ -28,18 +48,41 @@ def coverage(indices):
     return ', '.join(MONTHS[i] for i in indices) if indices else 'No months recorded'
 
 
+def period(values, year, is_valid):
+    indices = [i for i, value in enumerate(values) if is_valid(value)]
+    if not indices or not year:
+        return 'Unavailable'
+    def month(index):
+        return f'{MONTHS[index]} {year % 100:02d}'
+    return f'{month(indices[0])} - {month(indices[-1])}'
+
+
 def discrepancy(result):
     value = result['difference']
     if value is None:
         return 'Unavailable'
-    direction = 'above' if value > 0 else 'below' if value < 0 else 'on forecast'
     percentage = result['percentage']
-    return f'{qty(abs(value))} {direction} · ' + (f'{abs(percentage):.1f}%' if percentage is not None else 'percentage unavailable')
+    if percentage is None:
+        return '—'
+    if percentage == 0:
+        return '0.00%'
+    if abs(percentage) < .005:
+        return '+<0.01%' if percentage > 0 else '−<0.01%'
+    return f'{percentage:+,.2f}%'.replace('-', '−')
 
 
 class AlertsModel(QAbstractTableModel):
-    HEADERS = ('Item Code', 'Medication Name', 'Existing Contract Qty', 'Forecasted Qty',
-               'Consumption Qty', 'Balance Qty', 'Discrepancy', 'State')
+    HEADERS = ('Medication Name', 'Contract Qty', 'Annual Forecast',
+               'Recorded Consumption', 'Forecast Remaining', 'Discrepancy', 'State')
+    HEADER_HELP = (
+        'Medication name from the forecast or consumption key.',
+        'Contract quantity. Unavailable while contract quantities are not mapped.',
+        'Forecast total for January through December of the selected year; unavailable if any forecast month is missing.',
+        'Sum of available consumption months in the selected year, including negative values. Missing months are excluded.',
+        'Annual forecast minus recorded consumption. This is not remaining contract quantity.',
+        'Consumption minus forecast for matching months only, expressed in units and as a percentage of the matched forecast.',
+        'Demand state using the selected symmetric threshold: High Demand, Low Demand, Normal, or Unavailable.',
+    )
     def __init__(self, parent=None):
         super().__init__(parent); self.rows = []
 
@@ -55,23 +98,40 @@ class AlertsModel(QAbstractTableModel):
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
         if role == Qt.ItemDataRole.DisplayRole and orientation == Qt.Orientation.Horizontal:
             return self.HEADERS[section]
+        if role == Qt.ItemDataRole.TextAlignmentRole and orientation == Qt.Orientation.Horizontal and 1 <= section <= 4:
+            return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        if role == Qt.ItemDataRole.ToolTipRole and orientation == Qt.Orientation.Horizontal:
+            return self.HEADER_HELP[section]
         return None
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         if not index.isValid(): return None
         medication, model, result = self.rows[index.row()]
-        values = (medication.code, medication.name, medication.contract_qty, result['annual'],
+        values = (medication.name, medication.contract_qty, result['annual'],
                   result['consumed'], result['balance'], result['percentage'], result['state'])
         col = index.column()
         if role == Qt.ItemDataRole.DisplayRole:
-            return discrepancy(result) if col == 6 else qty(values[col]) if 2 <= col <= 5 else values[col]
+            if col == 5:
+                value = result['percentage']
+                arrow = '↗ ' if value is not None and value > 0 else '↘ ' if value is not None and value < 0 else '→ ' if value == 0 else ''
+                return arrow + discrepancy(result)
+            return qty(values[col]) if 1 <= col <= 4 else values[col]
+        if role == Qt.ItemDataRole.ForegroundRole and col == 5 and result['percentage'] is not None:
+            dark = self.parent().palette().color(QPalette.ColorRole.Base).lightness() < 128
+            colors = {'High Demand': ('#a52632', '#ff858c'), 'Low Demand': ('#795300', '#f5d15a'),
+                      'Normal': ('#126b3d', '#72dfac'), 'Unavailable': ('#4e605b', '#a5b7b1')}
+            return QColor(colors.get(result['state'], colors['Unavailable'])[int(dark)])
         if role == Qt.ItemDataRole.UserRole:
             return values[col]
         if role == Qt.ItemDataRole.ToolTipRole:
-            return (f'{medication.name} · {medication.code}\n' + (f'{model.name} · RMSE {qty(model.rmse)}' if model else 'No forecast model available') +
+            if col == 5:
+                difference = result['difference']
+                return f'{difference:+,.2f} units' if difference is not None else 'Unavailable'
+            details = (f'{medication.name} · {medication.code}\n' + result.get('model_description', 'Model unavailable') +
                     f'\nActual months: {coverage(result["available"])}'
                     f'\nCompared months: {coverage(result["matched"])}\nThreshold: {result["threshold"]:g}%')
-        if role == Qt.ItemDataRole.TextAlignmentRole and 2 <= col <= 5:
+            return details
+        if role == Qt.ItemDataRole.TextAlignmentRole and 1 <= col <= 4:
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         return None
 
@@ -114,11 +174,45 @@ class AlertCellDelegate(QStyledItemDelegate):
         (opt.widget.style() if opt.widget else QApplication.style()).drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
 
 
+class DiscrepancyDelegate(AlertCellDelegate):
+    def paint(self, painter, option, index):
+        from PySide6.QtWidgets import QApplication
+        opt = self.prepared(painter, option, index)
+        value = index.data(Qt.ItemDataRole.UserRole)
+        if value is None or value == 0:
+            (opt.widget.style() if opt.widget else QApplication.style()).drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
+            return
+
+        opt.text = opt.text[2:]
+        opt.rect.adjust(19, 0, 0, 0)
+        (opt.widget.style() if opt.widget else QApplication.style()).drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
+        x, y = option.rect.left() + 7, option.rect.center().y()
+        direction = -1 if value > 0 else 1
+        path = QPainterPath()
+        path.moveTo(x, y + direction * -3)
+        path.lineTo(x + 4, y + direction)
+        path.lineTo(x + 7, y + direction * -2)
+        path.lineTo(x + 12, y + direction * 3)
+        path.moveTo(x + 8, y + direction * 3)
+        path.lineTo(x + 12, y + direction * 3)
+        path.lineTo(x + 12, y - direction)
+        painter.save()
+        painter.setClipRect(option.rect)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(index.data(Qt.ItemDataRole.ForegroundRole), 1.5)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen); painter.drawPath(path); painter.restore()
+
+
 class StateBadgeDelegate(AlertCellDelegate):
     COLORS = {'High Demand': ('#fce9e9', '#a52632'),
               'Low Demand': ('#fff2cd', '#795300'),
               'Normal': ('#e2f5e8', '#126b3d'),
               'Unavailable': ('#ebefed', '#4e605b')}
+    DARK_COLORS = {'High Demand': ('#492b30', '#f2b4b8'),
+                   'Low Demand': ('#483b24', '#e5cb8d'),
+                   'Normal': ('#263e33', '#a3d8b8'),
+                   'Unavailable': ('#303b39', '#b5c5c0')}
 
     def paint(self, painter, option, index):
         # Let Qt draw selection and focus, then draw the readable status badge.
@@ -127,7 +221,9 @@ class StateBadgeDelegate(AlertCellDelegate):
         opt = self.prepared(painter, option, index)
         text = opt.text; opt.text = ''
         (opt.widget.style() if opt.widget else QApplication.style()).drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
-        background, foreground = self.COLORS.get(text, self.COLORS['Unavailable'])
+        dark = self.parent().palette().color(QPalette.ColorRole.Base).lightness() < 128
+        colors = self.DARK_COLORS if dark else self.COLORS
+        background, foreground = colors.get(text, colors['Unavailable'])
         painter.save(); painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         width = min(option.rect.width() - 12, painter.fontMetrics().horizontalAdvance(text) + 20)
         rect = QRectF(option.rect.left() + 7, option.rect.center().y() - 12, max(0, width), 24)
@@ -142,10 +238,13 @@ class AlertsProxy(QSortFilterProxyModel):
         return query in f'{medication.code} {medication.name}'.casefold()
 
     def lessThan(self, left, right):
-        a = left.data(Qt.ItemDataRole.UserRole); b = right.data(Qt.ItemDataRole.UserRole)
-        if a is None: return b is not None
-        if b is None: return False
-        return a.casefold() < b.casefold() if isinstance(a, str) else a < b
+        def key(index):
+            medication, _, result = self.sourceModel().rows[index.row()]
+            percentage = result['percentage']
+            magnitude = abs(percentage) if percentage is not None else (float('inf') if result['difference'] not in (None, 0) else -1)
+            return ({'High Demand': 0, 'Low Demand': 1, 'Normal': 2}.get(result['state'], 3),
+                    -magnitude, medication.name.casefold(), medication.code.casefold())
+        return key(left) < key(right)
 
 
 class AlertChart(QWidget):
@@ -155,7 +254,7 @@ class AlertChart(QWidget):
         self.canvas = FigureCanvasQTAgg(self.figure); self.canvas.setMinimumHeight(150)
         self.canvas.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
         self.canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.toolbar = NavigationToolbar2QT(self.canvas, self); self.toolbar.setToolTip('Pan, zoom, or save the example chart')
+        self.toolbar = NavigationToolbar2QT(self.canvas, self); self.toolbar.setToolTip('Pan, zoom, or save the chart')
         box = QVBoxLayout(self); box.setContentsMargins(0, 0, 0, 0); box.addWidget(self.canvas, 1); box.addWidget(self.toolbar)
         self.points = []; self._hover_index = None
         self.canvas.mpl_connect('motion_notify_event', self._on_hover)
@@ -169,12 +268,12 @@ class AlertChart(QWidget):
         history = months_for(medication.history, year - 1) if year else (None,) * 12
         series = (history, result['forecast'], result['actual'])
         self.points = []; self._hover_index = None
-        finite_values = [v for values in series for v in values if valid(v)]
+        finite_values = [v for values in series for v in values if valid_consumption(v)]
         low, high = (min(finite_values), max(finite_values)) if finite_values else (0, 1)
-        spread = max(high - low, high * .08, 1); baseline = max(0, low - spread * .22)
+        spread = max(high - low, abs(high) * .08, 1); baseline = low - spread * .22 if low < 0 else max(0, low - spread * .22)
         # Separate runs prevent interpolating across missing observations.
         def draw(values, offset, color, name, smooth=True):
-            xs = [offset + i for i, value in enumerate(values) if valid(value)]
+            xs = [offset + i for i, value in enumerate(values) if valid_consumption(value)]
             ys = [values[i - offset] for i in xs]
             self.points.extend((x, y, name, color, year - 1 if offset == 0 else year) for x, y in zip(xs, ys))
             ax.plot([], [], color=color, marker='o', markersize=3, linewidth=2, label=name)
@@ -197,13 +296,18 @@ class AlertChart(QWidget):
         draw(history, 0, HISTORY_COLOR, 'Historical consumption')
         draw(result['forecast'], 12, FORECAST_COLOR, 'Forecast')
         draw(result['actual'], 12, '#d2a000', 'Actual consumption', False)
+        if valid_consumption(history[11]) and valid_consumption(result['actual'][0]):
+            # Split the connecting segment between the series colors; no extra observation is added.
+            midpoint = (history[11] + result['actual'][0]) / 2
+            ax.plot([11, 11.5], [history[11], midpoint], color=HISTORY_COLOR, linewidth=2, zorder=3)
+            ax.plot([11.5, 12], [midpoint, result['actual'][0]], color='#d2a000', linewidth=2, zorder=3)
         ax.set_xlim(-.5, 23.5); ax.set_ylim(baseline, high + spread * .22)
         ticks = (0, 6, 12, 18)
         ax.set_xticks(ticks, [f'{MONTHS[i % 12]} {str(year - 1 if i < 12 else year)[-2:]}' for i in ticks])
         ax.tick_params(colors=text, labelsize=8, length=0, pad=8)
         ax.yaxis.set_major_locator(MaxNLocator(nbins=3)); ax.grid(False)
         for spine in ax.spines.values(): spine.set_visible(False)
-        legend = ax.legend(frameon=False, loc='lower left', bbox_to_anchor=(0, 1.01), fontsize=8, ncol=3)
+        legend = ax.legend(frameon=False, loc='lower left', bbox_to_anchor=(0, 1.01), fontsize=7, ncol=2, columnspacing=1, handlelength=1.5)
         for item in legend.get_texts(): item.set_color(text)
         description = f'{medication.name}, historical consumption {year - 1}, forecast and actual consumption {year}, units. ' + '; '.join(
             f'{MONTHS[i]} {year - 1} historical {qty(history[i])}; {MONTHS[i]} {year} forecast {qty(result["forecast"][i])}, actual {qty(result["actual"][i])}' for i in range(12))
@@ -238,7 +342,7 @@ class AlertChart(QWidget):
             'Actual consumption': ('#805d00', '#f5d15a'),
         }
         self._annotation.set_color(colors[name][1 if self.dark else 0])
-        self._annotation.set_text(f'{MONTHS[x % 12]} {year}\n{name}: {qty(y)} units'); self._annotation.set_visible(True)
+        self._annotation.set_text(f'{MONTHS[x % 12]} {year}\n{name}: {y:,.2f} units'); self._annotation.set_visible(True)
         self.canvas.draw_idle()
 
     def _clear_hover(self, event=None):
@@ -251,18 +355,22 @@ class AlertChart(QWidget):
 class AlertPanel(QFrame):
     remove_requested = Signal(object)
     model_selected = Signal(str, str)
-    def __init__(self, page, medication, dark):
+    def __init__(self, page, medication, dark, *, comparison=True):
         super().__init__(); self.page = page; self.dark = dark
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         self.setObjectName('card'); self.manual_height = False; self.chart_height = 230; box = card_layout(self, 14, 8)
         heading = QHBoxLayout(); heading.addWidget(label('MEDICATION FORECAST', 'eyebrow')); heading.addStretch()
         remove = QPushButton('×'); self.remove = remove; remove.setObjectName('alertsRemove'); remove.setAccessibleName('Remove forecast panel'); remove.setToolTip('Remove forecast panel')
-        remove.clicked.connect(lambda: self.remove_requested.emit(self)); heading.addWidget(remove); box.addLayout(heading)
+        remove.clicked.connect(lambda: self.remove_requested.emit(self)); remove.setVisible(comparison); heading.addWidget(remove); box.addLayout(heading)
+        self.title = label(medication.name, 'sectionTitle', True); self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred); self.title.setVisible(not comparison); box.addWidget(self.title)
         self.picker = QComboBox(); self.picker.setAccessibleName('Medication for forecast panel')
-        for item in page.medications: self.picker.addItem(f'{item.name} · {item.code}', item.code)
-        self.picker.setCurrentIndex(self.picker.findData(medication.code)); box.addWidget(self.picker)
+        self.picker.setEditable(True); self.picker.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.picker.completer().setFilterMode(Qt.MatchFlag.MatchContains); self.picker.completer().setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.picker.setView(QListView()); self.picker.setMaxVisibleItems(10); self.picker.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon); self.picker.setMinimumContentsLength(12); self.picker.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        for item in page.medications: self.picker.addItem(item.name if item.name == item.code else f'{item.name} · {item.code}', item.code)
+        self.picker.setCurrentIndex(self.picker.findData(medication.code)); self.picker.setVisible(comparison); box.addWidget(self.picker)
         self.model = QComboBox(); self.model.setAccessibleName('Forecast model for medication'); box.addWidget(self.model)
-        self.status = label('', 'muted', True); box.addWidget(self.status)
+        self.status = label('', 'muted', True); self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred); box.addWidget(self.status)
         self.result = QWidget(); self.result.setObjectName('panelResult'); result_layout = QHBoxLayout(self.result)
         result_layout.setContentsMargins(0, 0, 0, 0); result_layout.setSpacing(12)
         self.chart = AlertChart(); self.chart.setMinimumHeight(self.chart_height); self.chart.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored); result_layout.addWidget(self.chart, 1)
@@ -301,25 +409,33 @@ class AlertPanel(QFrame):
         self.chart.updateGeometry()
 
     def select_medication(self, *_):
-        self.medication = self.page.by_code[self.picker.currentData()]
+        medication = self.page.by_code.get(self.picker.currentData())
+        if medication is None: return
+        self.medication = medication
         self.model.blockSignals(True); self.model.clear()
+        self.model.addItem('Default', '')
+        saved = self.page.selections.get(self.medication.code, '')
+        if saved and not any(m.name == saved for m in self.medication.models):
+            self.model.addItem(f'{saved} · unavailable', saved)
         for model in self.medication.models:
             self.model.addItem(f'{model.name} · RMSE {qty(model.rmse)}', model.name)
-        selected = self.page.selected_model(self.medication)
-        if selected: self.model.setCurrentIndex(self.model.findData(selected.name))
-        else: self.model.setCurrentIndex(-1); self.model.setPlaceholderText('Select an available model')
+        self.model.setCurrentIndex(self.model.findData(saved))
         self.model.setEnabled(bool(self.medication.models)); self.model.blockSignals(False); self.refresh()
 
     def select_model(self, *_):
         name = self.model.currentData()
-        if name: self.model_selected.emit(self.medication.code, name)
+        if name is not None: self.model_selected.emit(self.medication.code, name)
         self.refresh()
 
     def refresh(self):
         model = self.page.selected_model(self.medication)
-        result = calculate(self.medication, model, self.page.year.currentData())
-        self.status.setText((f'{model.name} · RMSE {qty(model.rmse)}' if model else 'No forecast model available') +
-                            f' · Actual: {coverage(result["available"])} · Compared: {coverage(result["matched"])}')
+        result = self.page.result_for(self.medication, model)
+        year = self.page.year.currentData()
+        history = months_for(self.medication.history, year - 1) if year else (None,) * 12
+        self.status.setText(self.page.model_description(self.medication) + '\n' + f'Historical: {period(history, year - 1 if year else None, valid_consumption)}'
+                            f' · Actual: {period(result["actual"], year, valid_consumption)}'
+                            f' · Forecast: {period(result["forecast"], year, valid)}'
+                            f' · Threshold: ±{result["threshold"]:g}% · {result["state"]}')
         self.total.setText(qty(result['annual']) if result['annual'] is not None else '—')
         self.total.setToolTip('Full-year forecast unavailable' if result['annual'] is None else 'Full-year forecast quantity')
         self.total_period.setText(f"units · {self.page.year.currentData() or '—'}")
@@ -332,24 +448,32 @@ class AlertPanel(QFrame):
 
 
 class AlertsOverlay(QDialog):
-    def __init__(self, page, medication, dark, parent):
-        super().__init__(parent); self.page = page; self.dark = dark; self.panels = []
+    compare_requested = Signal(str)
+    def __init__(self, page, medication, dark, parent, *, comparison=False):
+        super().__init__(parent); self.page = page; self.dark = dark; self.panels = []; self.comparison = comparison
         self.setParent(parent, Qt.WindowType.Widget); self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setWindowModality(Qt.WindowModality.WindowModal); self.setObjectName('comparisonOverlay')
         self.setGeometry(parent.rect()); parent.installEventFilter(self)
-        outer = QVBoxLayout(self); self.outer = outer; self.maximized = False; outer.setContentsMargins(24, 24, 24, 24)
+        outer = QVBoxLayout(self); self.outer = outer; self.maximized = False; outer.setContentsMargins(24, 24, 24, 24); outer.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         self.surface = QFrame(); self.surface.setObjectName('alertsSurface'); box = QVBoxLayout(self.surface)
         box.setContentsMargins(22, 20, 22, 20); box.setSpacing(12)
-        heading = QHBoxLayout(); heading.addWidget(label('Forecast detail', 'pageTitle'), 1)
+        heading = QHBoxLayout(); heading.addWidget(label('Compare forecasts' if comparison else 'Forecast detail', 'pageTitle'), 1)
         self.maximize_button = QPushButton(); self.maximize_button.setObjectName('comparisonMaximize'); self.maximize_button.clicked.connect(self.toggle_maximize); self.set_maximized(False); heading.addWidget(self.maximize_button)
         close = QPushButton('Close'); close.setObjectName('comparisonClose'); close.clicked.connect(self.reject); heading.addWidget(close); box.addLayout(heading)
-        box.addWidget(label(f'{page.year.currentData()} · Example data · Monthly percentages compare matching months only.', 'muted', True))
+        box.addWidget(label(f'{page.year.currentData()} · Monthly percentages compare matching months only; gaps indicate unavailable data.', 'muted', True))
         self.scroll = QScrollArea(); self.scroll.setWidgetResizable(True)
         content = QWidget(); self.grid = QGridLayout(content); self.grid.setContentsMargins(0,0,0,0); self.grid.setSpacing(12)
         self.grid.setColumnStretch(0, 1); self.grid.setColumnStretch(1, 1); self.scroll.setWidget(content); box.addWidget(self.scroll, 1)
-        actions = QHBoxLayout(); add = QPushButton('+  Add panel'); add.clicked.connect(lambda: self.add_panel(page.medications[0]))
-        actions.addWidget(add); actions.addStretch(); box.addLayout(actions)
-        outer.addWidget(self.surface); self.add_panel(medication)
+        actions = QHBoxLayout()
+        if comparison:
+            add = QPushButton('+  Add panel'); add.clicked.connect(lambda: self.add_panel(page.medications[0])); actions.addWidget(add)
+        else:
+            self.compare_button = QPushButton('Compare panels'); self.compare_button.clicked.connect(lambda: self.compare_requested.emit(self.panels[0].medication.code)); actions.addWidget(self.compare_button)
+        actions.addStretch(); box.addLayout(actions)
+        outer.addStretch(); outer.addWidget(self.surface, 0, Qt.AlignmentFlag.AlignHCenter); outer.addStretch(); self.add_panel(medication); self._resize_surface()
+
+    def _resize_surface(self):
+        self.surface.setFixedSize(max(1, self.width() if self.maximized else min(1100, self.width() - 48)), max(1, self.height() if self.maximized else min(800, self.height() - 48)))
 
     def set_maximized(self, maximized):
         self.maximized = maximized
@@ -358,42 +482,88 @@ class AlertsOverlay(QDialog):
         self.maximize_button.setAccessibleName(name); self.maximize_button.setToolTip(name)
         icon = 'restore.svg' if maximized else 'maximize.svg'
         self.maximize_button.setIcon(QIcon(str(Path(__file__).resolve().parents[1] / 'assets' / icon)))
+        if hasattr(self, 'surface'): self._resize_surface()
 
     def toggle_maximize(self):
         self.set_maximized(not self.maximized)
 
     def save_state(self):
         return {'maximized': self.maximized, 'scroll': self.scroll.verticalScrollBar().value(),
-                'panels': [{'code': p.medication.code, 'height': p.chart_height if p.manual_height else None} for p in self.panels]}
+                'panels': [{'code': p.medication.code, 'model': p.model.currentData(), 'height': p.chart_height if p.manual_height else None} for p in self.panels]}
 
-    def restore_state(self, state, selected):
+    def restore_state(self, state, selected=None):
         for panel in list(self.panels): self.remove_panel(panel)
-        for saved in state['panels']:
-            medication = self.page.by_code.get(saved['code'])
+        for saved in state.get('panels', []):
+            if not isinstance(saved, dict): continue
+            medication = self.page.by_code.get(saved.get('code'))
             if medication is None: continue
             self.add_panel(medication)
-            if saved['height'] is not None:
-                panel = self.panels[-1]; panel.resize_chart(saved['height'] - panel.chart.height())
-        if not any(p.medication.code == selected.code for p in self.panels): self.add_panel(selected)
-        self.set_maximized(state['maximized'])
-        QTimer.singleShot(0, lambda: self.scroll.verticalScrollBar().setValue(state['scroll']))
+            model = saved.get('model')
+            # Model choice is owned by the page, not the saved panel layout.
+            height = saved.get('height')
+            if isinstance(height, (int, float)) and 230 <= height <= 4096:
+                panel = self.panels[-1]; panel.resize_chart(height - panel.chart.height())
+        if selected is not None and not any(p.medication.code == selected.code for p in self.panels): self.add_panel(selected)
+        self.set_maximized(bool(state.get('maximized', False)))
+        scroll = state.get('scroll', 0)
+        if isinstance(scroll, int): QTimer.singleShot(0, lambda: self.scroll.verticalScrollBar().setValue(scroll))
 
     def add_panel(self, medication):
-        panel = AlertPanel(self.page, medication, self.dark); panel.remove_requested.connect(self.remove_panel)
+        panel = AlertPanel(self.page, medication, self.dark, comparison=self.comparison); panel.remove_requested.connect(self.remove_panel)
         panel.model_selected.connect(self.model_changed); self.panels.append(panel); self.reflow()
 
     def remove_panel(self, panel):
-        self.panels.remove(panel); self.grid.removeWidget(panel); panel.deleteLater(); self.reflow()
+        self.panels.remove(panel); self.grid.removeWidget(panel); panel.hide(); panel.setParent(None); panel.deleteLater(); self.reflow()
 
     def reflow(self):
         for panel in self.panels: self.grid.removeWidget(panel)
-        for i, panel in enumerate(self.panels): self.grid.addWidget(panel, i // 2, i % 2, Qt.AlignmentFlag.AlignTop if panel.manual_height else Qt.AlignmentFlag(0))
+        for i, panel in enumerate(self.panels):
+            self.grid.addWidget(panel, i // 2, i % 2, 1, 2 if len(self.panels) == 1 else 1, Qt.AlignmentFlag.AlignTop if panel.manual_height else Qt.AlignmentFlag(0))
 
     def model_changed(self, code, name):
         self.page.set_model(code, name)
         for panel in self.panels:
             if panel.medication.code == code:
-                panel.model.blockSignals(True); panel.model.setCurrentIndex(panel.model.findData(name)); panel.model.blockSignals(False); panel.refresh()
+                panel.model.blockSignals(True); panel.model.setCurrentIndex(panel.model.findData(self.page.selections.get(code, ''))); panel.model.blockSignals(False); panel.refresh()
+
+    def eventFilter(self, watched, event):
+        if watched is self.parent() and event.type() == QEvent.Type.Resize: self.setGeometry(self.parent().rect()); self._resize_surface()
+        return super().eventFilter(watched, event)
+
+    def paintEvent(self, event):
+        painter = QPainter(self); painter.fillRect(self.rect(), QColor(0, 0, 0, 128))
+
+    def showEvent(self, event):
+        super().showEvent(event); self.setGeometry(self.parent().rect()); self._resize_surface(); self.raise_()
+
+
+class FileSelectionOverlay(QDialog):
+    def __init__(self, page, parent):
+        super().__init__(parent); self.page = page; self.setParent(parent, Qt.WindowType.Widget)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); self.setWindowModality(Qt.WindowModality.WindowModal)
+        self.setObjectName('comparisonOverlay'); self.setGeometry(parent.rect()); parent.installEventFilter(self)
+        outer = QVBoxLayout(self); outer.setContentsMargins(24, 24, 24, 24)
+        surface = QFrame(); surface.setObjectName('alertsSurface'); surface.setMaximumWidth(620)
+        box = QVBoxLayout(surface); box.setContentsMargins(24, 22, 24, 22); box.setSpacing(14)
+        heading = QHBoxLayout(); heading.addWidget(label('Reselect files', 'pageTitle'), 1)
+        close = QPushButton('Close'); close.clicked.connect(self.reject); heading.addWidget(close); box.addLayout(heading)
+        box.addWidget(label('Choose a replacement file. Your current file stays in use if validation fails.', 'muted', True))
+        self.labels = {}; self.buttons = []
+        for kind, title in (('consumption', 'Latest consumption history'), ('contract', 'Existing contract')):
+            card_frame = QFrame(); card_frame.setObjectName('alertsFileCard'); content = QVBoxLayout(card_frame)
+            content.setContentsMargins(16, 14, 16, 14); content.setSpacing(8)
+            content.addWidget(label(title, 'sectionTitle'))
+            field = label('', 'alertsFileName', True); self.labels[kind] = field; content.addWidget(field)
+            button = QPushButton('Choose replacement…'); button.setAccessibleName(f'Replace {title} file')
+            button.clicked.connect(lambda checked=False, k=kind: page.choose_file(k, self)); self.buttons.append(button)
+            content.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft); box.addWidget(card_frame)
+        self.status = label('', 'muted', True); box.addWidget(self.status)
+        outer.addWidget(surface, 0, Qt.AlignmentFlag.AlignCenter); self.update_files()
+
+    def update_files(self):
+        for kind, field in self.labels.items():
+            path = self.page.consumption_path if kind == 'consumption' else self.page.contract_path
+            field.setText(Path(path).name if path else 'No file selected'); field.setToolTip(path)
 
     def eventFilter(self, watched, event):
         if watched is self.parent() and event.type() == QEvent.Type.Resize: self.setGeometry(self.parent().rect())
@@ -408,114 +578,421 @@ class AlertsOverlay(QDialog):
 
 class ThresholdDialog(QDialog):
     def __init__(self, page):
-        super().__init__(page); self.page = page; self.setWindowTitle('Medication thresholds'); self.resize(680, 520)
-        box = QVBoxLayout(self); box.addWidget(label('Medication thresholds', 'pageTitle'))
-        box.addWidget(label('Set an absolute percentage for a medication, or use the default threshold. Changes apply to both high and low demand.', 'muted', True))
-        scroll = QScrollArea(); scroll.setWidgetResizable(True); content = QWidget(); rows = QVBoxLayout(content)
-        self.fields = {}
+        super().__init__(page); self.page = page; self.setWindowTitle('Thresholds'); self.setObjectName('thresholdDialog'); self.resize(780, 640)
+        box = QVBoxLayout(self); box.setContentsMargins(24, 22, 24, 20); box.setSpacing(12)
+        box.addWidget(label('Thresholds', 'pageTitle'))
+        default_card = QFrame(); default_card.setObjectName('thresholdDefaultCard'); default_box = QVBoxLayout(default_card); default_box.setContentsMargins(14, 12, 14, 12); default_box.setSpacing(8)
+        default_row = QHBoxLayout(); default_row.addWidget(label('Default threshold', 'sectionTitle'))
+        self.default = QDoubleSpinBox(); self.default.setObjectName('alertsThreshold'); self.default.setRange(0, 10000); self.default.setSuffix('%'); self.default.setValue(page.default_threshold); self.default.setAccessibleName('Default threshold percentage'); default_row.addWidget(self.default)
+        default_row.addStretch(); self.reset_all = QPushButton('Apply to all'); default_row.addWidget(self.reset_all); default_box.addLayout(default_row)
+        self.reset_info = label('', 'muted', True); default_box.addWidget(self.reset_info); box.addWidget(default_card)
+        box.addWidget(label('MEDICATIONS', 'eyebrow'))
+        self.search = QLineEdit(); self.search.setObjectName('warehouseSearch'); self.search.setPlaceholderText('Search medication name or identifier…'); self.search.setAccessibleName('Search medication thresholds'); box.addWidget(self.search)
+        self.empty = label('No medications match your search.', 'muted', True); self.empty.hide(); box.addWidget(self.empty)
+        scroll = QScrollArea(); scroll.setObjectName('thresholdScroll'); scroll.setWidgetResizable(True); scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); content = QWidget(); content.setObjectName('thresholdList'); rows = QVBoxLayout(content); rows.setContentsMargins(0, 0, 0, 0); rows.setSpacing(6)
+        self.fields = {}; self.row_widgets = {}
         for medication in page.medications:
-            line = QHBoxLayout(); line.addWidget(label(f'{medication.name} · {medication.code}', 'muted'), 1)
-            custom = QCheckBox('Custom'); custom.setAccessibleName(f'Custom threshold for {medication.name}')
-            spin = QDoubleSpinBox(); spin.setRange(0, 10000); spin.setSuffix('%'); spin.setAccessibleName(f'Threshold for {medication.name}')
-            spin.setValue(page.thresholds.get(medication.code, page.threshold.value()))
-            custom.setChecked(medication.code in page.thresholds); spin.setEnabled(custom.isChecked())
-            custom.toggled.connect(spin.setEnabled); line.addWidget(custom); line.addWidget(spin); rows.addLayout(line)
+            row_widget = QFrame(); row_widget.setObjectName('thresholdRow'); line = QHBoxLayout(row_widget); line.setContentsMargins(12, 10, 12, 10); line.setSpacing(12)
+            name = medication.name if medication.name == medication.code else f'{medication.name} · {medication.code}'
+            name_label = label(name, 'thresholdName', True); name_label.setToolTip(name); name_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred); name_label.setMinimumWidth(0); line.addWidget(name_label, 1)
+            custom = QCheckBox('Use custom'); custom.setAccessibleName(f'Custom threshold for {medication.name}'); custom.setToolTip('Select to edit a custom threshold; clear to use the default.')
+            spin = QDoubleSpinBox(); spin.setObjectName('alertsThreshold'); spin.setRange(0, 10000); spin.setSuffix('%'); spin.setAccessibleName(f'Threshold for {medication.name}')
+            spin.setValue(page.thresholds.get(medication.code, page.default_threshold))
+            custom.setChecked(medication.code in page.thresholds)
+            custom.toggled.connect(lambda checked, field=spin: self.reset_field(field) if not checked else None)
+            spin.valueChanged.connect(lambda value, toggle=custom: toggle.setChecked(True))
+            line.addWidget(custom); line.addWidget(spin); rows.addWidget(row_widget)
             self.fields[medication.code] = (custom, spin)
+            self.row_widgets[medication.code] = (row_widget, f'{medication.name} {medication.code}'.casefold())
+            custom.toggled.connect(self.update_reset_info)
         rows.addStretch(); scroll.setWidget(content); box.addWidget(scroll, 1)
-        actions = QHBoxLayout(); actions.addStretch(); cancel = QPushButton('Cancel'); cancel.clicked.connect(self.reject); actions.addWidget(cancel)
+        self.search.textChanged.connect(self.filter_rows); self.reset_all.clicked.connect(self.clear_overrides)
+        self.default.valueChanged.connect(self.update_default_fields); self.update_reset_info()
+        self.baseline = label(page.baseline_text(), 'muted', True); box.addWidget(self.baseline)
+        actions = QHBoxLayout(); export = QPushButton('Export…'); export.clicked.connect(self.export_config); actions.addWidget(export)
+        imp = QPushButton('Import…'); imp.clicked.connect(self.import_config); actions.addWidget(imp)
+        actions.addStretch(); cancel = QPushButton('Cancel'); cancel.clicked.connect(self.reject); actions.addWidget(cancel)
         save = QPushButton('Save thresholds'); save.setObjectName('primaryButton'); save.clicked.connect(self.accept); actions.addWidget(save); box.addLayout(actions)
 
     def overrides(self):
-        return {code: spin.value() for code, (custom, spin) in self.fields.items() if custom.isChecked()}
+        result = {code: value for code, value in self.page.thresholds.items() if code not in self.fields}
+        result.update({code: spin.value() for code, (custom, spin) in self.fields.items() if custom.isChecked()})
+        return result
+
+    def export_config(self):
+        path, _ = QFileDialog.getSaveFileName(self, 'Export alert configuration', 'alerts.json', 'JSON files (*.json)')
+        if not path: return
+        try:
+            config = make_config(self.default.value(), self.overrides(), self.page.selections)
+            from PySide6.QtCore import QSaveFile, QIODevice
+            output = QSaveFile(path)
+            if not output.open(QIODevice.OpenModeFlag.WriteOnly): raise OSError(output.errorString())
+            data = (json.dumps(config, indent=2, ensure_ascii=False) + '\n').encode('utf-8')
+            if output.write(data) != len(data) or not output.commit(): raise OSError(output.errorString())
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, 'Export failed', str(exc)); return
+        self.page.show_toast('Configuration exported', path)
+
+    def import_config(self):
+        path, _ = QFileDialog.getOpenFileName(self, 'Import alert configuration', '', 'JSON files (*.json)')
+        if not path: return
+        try: config = read_config(path)
+        except (OSError, ValueError, UnicodeError) as exc:
+            QMessageBox.warning(self, 'Invalid configuration', str(exc)); return
+        lines = [f"Default threshold: {self.default.value():g}% → {config['default_threshold']:g}%"]
+        for title, old, new in [('Threshold overrides', self.overrides(), config['threshold_overrides']), ('Model overrides', self.page.selections, config['model_overrides'])]:
+            lines.append('\n' + title + ':')
+            for code in sorted(set(old) | set(new)):
+                suffix = ' · unknown medication' if code not in self.page.by_code else ''
+                if title == 'Model overrides' and code in new and code in self.page.by_code and not any(m.name == new[code] for m in self.page.by_code[code].models): suffix += ' · model unavailable; the default model will be used if available'
+                lines.append(f"{code}: {old.get(code, 'Default')} → {new.get(code, 'Default')}{suffix}")
+            if not old and not new: lines.append('None')
+        lines.append('\nApplying replaces all local overrides. Local changes are not synchronized to other devices.')
+        if QMessageBox.question(self, 'Preview and import configuration', '\n'.join(lines), QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes: return
+        if not self.page.apply_configuration(config, path):
+            QMessageBox.warning(self, 'Import failed', 'The configuration could not be saved. Local settings were not changed.'); return
+        self.accepted_import = True
+        self.accept()
+
+    def filter_rows(self, text):
+        for row, terms in self.row_widgets.values(): row.setVisible(text.casefold().strip() in terms)
+        self.empty.setVisible(not any(text.casefold().strip() in terms for _, terms in self.row_widgets.values()))
+
+    def update_reset_info(self, *_):
+        count = sum(custom.isChecked() for custom, _ in self.fields.values())
+        self.reset_info.setText(f'{count} custom override(s).')
+        self.reset_all.setEnabled(count > 0)
+
+    def clear_overrides(self):
+        for custom, _ in self.fields.values(): custom.setChecked(False)
+
+    def update_default_fields(self, value):
+        for custom, spin in self.fields.values():
+            if not custom.isChecked(): self.set_field_value(spin, value)
+
+    @staticmethod
+    def set_field_value(field, value):
+        blocked = field.blockSignals(True); field.setValue(value); field.blockSignals(blocked)
+
+    def reset_field(self, field):
+        self.set_field_value(field, self.default.value())
 
 
 class AlertsPage(QWidget):
     def __init__(self, parent=None, medications=None, settings=None):
-        super().__init__(parent); self.settings = settings or QSettings('Project Conquer', 'Alerts'); self.medications = tuple(sample_medications() if medications is None else medications)
-        self.by_code = {m.code: m for m in self.medications}; self.selections = {}; self.overlay = None; self.overlay_state = None; self.dark = False
+        super().__init__(parent); self.settings = settings or QSettings('Project Conquer', 'Alerts'); self.medications = tuple(() if medications is None else medications)
+        self.settings_warning = ''
+        try:
+            self.default_threshold = float(self.settings.value('default_threshold', 20, type=float))
+            if not valid(self.default_threshold) or self.default_threshold > 10000: raise ValueError()
+        except (ValueError, TypeError):
+            self.default_threshold = 20
+            self.settings_warning = 'Saved default threshold is invalid; using 20%.'
+        self.contract_path = ''; self.consumption_path = ''; self.consumption = None; self.forecast_results = {}; self.workers = set(); self.toast = None
+        self.by_code = {m.code: m for m in self.medications}; self.selections = {}; self.overlay = None; self.files_overlay = None; self.dark = False
+        try:
+            saved_comparison = json.loads(self.settings.value('comparison_panels', '{}'))
+            self.overlay_state = saved_comparison if isinstance(saved_comparison, dict) and isinstance(saved_comparison.get('panels'), list) else None
+        except (ValueError, TypeError): self.overlay_state = None
         self.thresholds = {}
+        self.import_baseline = None
         try:
             saved = json.loads(self.settings.value('medication_thresholds', '{}'))
             self.thresholds = {code: float(value) for code, value in saved.items() if valid(float(value)) and float(value) <= 10000}
         except (ValueError, TypeError, AttributeError):
             self.thresholds = {}
-        layout = QVBoxLayout(self); layout.setContentsMargins(24, 24, 24, 24); layout.setSpacing(14)
+            self.settings_warning = 'Saved threshold overrides are invalid; using defaults.'
+        try:
+            state = json.loads(self.settings.value('alert_configuration', '{}'))
+            if state:
+                config = validate_config(state['configuration'])
+                self.default_threshold = config['default_threshold']; self.thresholds = config['threshold_overrides']; self.selections = config['model_overrides']
+                self.import_baseline = state.get('baseline')
+        except (ValueError, TypeError, KeyError):
+            self.settings_warning = 'Saved alert configuration is invalid; previous threshold settings are in use.'
+        layout = QVBoxLayout(self); layout.setContentsMargins(24, 20, 24, 20); layout.setSpacing(8)
         layout.addWidget(label('WORKSPACE / MONITORING', 'eyebrow'))
         layout.addWidget(label('Alerts', 'pageTitle'))
         layout.addWidget(label('Review medications with consumption significantly above or below forecast.', 'muted', True))
-        layout.addWidget(label('EXAMPLE DATA · Forecasts, actual consumption, contract quantities and RMSE are illustrative. No warehouse data is connected.', 'notice', True))
-        controls = QHBoxLayout(); controls.setSpacing(12)
-        self.search = QLineEdit(); self.search.setObjectName('warehouseSearch'); self.search.setPlaceholderText('Search item code or medication…'); self.search.setAccessibleName('Search alerts'); self.search.setMaximumWidth(340); controls.addWidget(self.search)
-        controls.addStretch()
-        self.configure = QPushButton('Medication thresholds'); self.configure.setAccessibleName('Configure medication thresholds'); self.configure.clicked.connect(self.configure_thresholds); controls.addWidget(self.configure)
-        layout.addLayout(controls)
-        filters = QHBoxLayout(); filters.setSpacing(12); filters.addWidget(label('Reporting year', 'muted'))
+        if self.settings_warning: layout.addWidget(label(self.settings_warning, 'muted', True))
+        self.files = QFrame(); self.files.setObjectName('card'); files_layout = card_layout(self.files, 16, 10)
+        files_layout.addWidget(label('Select your files', 'sectionTitle'))
+        files_layout.addWidget(label('Choose two files to start comparing consumption with your forecasts.', 'muted', True))
+        self.file_labels = {}; self.file_buttons = []; self.file_cards = {}
+        self.file_cards_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight); self.file_cards_layout.setSpacing(12)
+        for kind, title, description in (('consumption', 'Latest consumption history', 'Monthly consumption to compare with the forecast.'),
+                                         ('contract', 'Existing contract', 'Contract reference; quantities are not used yet.')):
+            panel = QFrame(); panel.setObjectName('alertsFileCard'); self.file_cards[kind] = panel
+            panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+            content = QVBoxLayout(panel); content.setContentsMargins(18, 16, 18, 16); content.setSpacing(8)
+            heading = QHBoxLayout(); icon = label('↥', 'alertsFileIcon'); heading.addWidget(icon, 0, Qt.AlignmentFlag.AlignTop)
+            titles = QVBoxLayout(); titles.setSpacing(3); titles.addWidget(label(title, 'sectionTitle')); titles.addWidget(label(description, 'muted', True)); heading.addLayout(titles, 1); content.addLayout(heading)
+            field = label('No file selected', 'alertsFileName', True); self.file_labels[kind] = field; content.addWidget(field)
+            button = QPushButton('Choose file…'); button.setObjectName('alertsFileButton'); self.file_buttons.append(button); button.setAccessibleName(f'Choose {title} file'); button.clicked.connect(lambda checked=False, k=kind: self.choose_file(k)); content.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
+            self.file_cards_layout.addWidget(panel, 1)
+        files_layout.addLayout(self.file_cards_layout)
+        layout.addWidget(self.files)
+        controls = QHBoxLayout(); controls.setContentsMargins(0, 0, 0, 0); controls.setSpacing(8)
+        self.compare = QPushButton('Compare panels'); self.compare.clicked.connect(self.open_comparison); controls.addWidget(self.compare)
+        self.reset_models = QPushButton('Reset Models'); self.reset_models.setToolTip('Reset all medication model selections to Default'); self.reset_models.clicked.connect(self.reset_model_selections); controls.addWidget(self.reset_models)
+        self.reselect = QPushButton('Reselect files'); self.reselect.clicked.connect(self.open_files); controls.addWidget(self.reselect)
+        self.configure = QPushButton('Thresholds'); self.configure.setAccessibleName('Configure thresholds'); self.configure.clicked.connect(self.configure_thresholds); controls.addWidget(self.configure)
+        self.controls_widget = QWidget(); self.controls_widget.setLayout(controls)
+        filters = QHBoxLayout(); filters.setContentsMargins(0, 0, 0, 0); filters.setSpacing(8)
+        self.search = QLineEdit(); self.search.setObjectName('warehouseSearch'); self.search.setPlaceholderText('Search item code or medication…'); self.search.setAccessibleName('Search alerts'); self.search.setMaximumWidth(340); filters.addWidget(self.search, 1)
+        filters.addWidget(label('Year', 'muted'))
         self.year = QComboBox(); self.year.setAccessibleName('Reporting year')
         years = sorted({y for m in self.medications for y in m.actuals} | {y for m in self.medications for model in m.models for y in model.years})
         for year in years: self.year.addItem(str(year), year)
-        filters.addWidget(self.year); filters.addWidget(label('Default threshold', 'muted'))
-        self.threshold = QDoubleSpinBox(); self.threshold.setRange(0, 10000); self.threshold.setValue(20); self.threshold.setSuffix('%'); self.threshold.setAccessibleName('Alert threshold percentage'); self.threshold.setToolTip('Default assumption: 20% absolute deviation over matching months'); filters.addWidget(self.threshold); filters.addStretch()
-        self.scope = QComboBox(); self.scope.setAccessibleName('Medication state filter'); self.scope.addItem('Alerts only', False); self.scope.addItem('All medications', True); filters.addWidget(self.scope)
-        layout.addLayout(filters)
-        self.message = label('Loading example alerts…', 'muted', True); layout.addWidget(self.message)
-        frame = card(); fl = card_layout(frame, 0, 0); self.table = AlertsTable(); self.table.setObjectName('alertsTable'); self.table.setShowGrid(False); self.table.setItemDelegate(AlertCellDelegate(self.table)); self.model = AlertsModel(self.table); self.proxy = AlertsProxy(self.table); self.proxy.setSourceModel(self.model); self.table.setModel(self.proxy)
-        self.table.setItemDelegateForColumn(7, StateBadgeDelegate(self.table)); self.table.setAccessibleName('Medication alerts table'); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        filters.addWidget(self.year)
+        self.scope = QComboBox(); self.scope.setAccessibleName('Medication state filter')
+        for state in ('All', 'High Demand', 'Low Demand', 'Normal'): self.scope.addItem(state, state)
+        filters.addWidget(self.scope)
+        self.filters_widget = QWidget(); self.filters_widget.setLayout(filters)
+        self.toolbar_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight); self.toolbar_layout.setContentsMargins(0, 0, 0, 0); self.toolbar_layout.setSpacing(8)
+        self.toolbar_layout.addWidget(self.filters_widget); self.toolbar_layout.addStretch(); self.toolbar_layout.addWidget(self.controls_widget)
+        layout.addLayout(self.toolbar_layout)
+        self.message = label('Select both files to continue.', 'muted', True); self.message.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum); layout.addWidget(self.message)
+        frame = card(); self.table_frame = frame; fl = card_layout(frame, 0, 0); self.table = AlertsTable(); self.table.setObjectName('alertsTable'); self.table.setShowGrid(False); self.table.setItemDelegate(AlertCellDelegate(self.table)); self.model = AlertsModel(self.table); self.proxy = AlertsProxy(self.table); self.proxy.setSourceModel(self.model); self.table.setModel(self.proxy)
+        self.table.setItemDelegateForColumn(5, DiscrepancyDelegate(self.table)); self.table.setItemDelegateForColumn(6, StateBadgeDelegate(self.table)); self.table.setAccessibleName('Medication alerts table'); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); self.table.verticalHeader().hide(); self.table.verticalHeader().setDefaultSectionSize(48)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); self.table.horizontalHeader().setStretchLastSection(True)
-        for i, width in enumerate((95, 190, 140, 115, 130, 110, 190, 135)): self.table.setColumnWidth(i, width)
-        self.table.setSortingEnabled(True); self.table.sortByColumn(1, Qt.SortOrder.AscendingOrder); fl.addWidget(self.table); layout.addWidget(frame, 1)
-        self.search.textChanged.connect(self.filter_changed); self.threshold.valueChanged.connect(self.refresh); self.year.currentIndexChanged.connect(self.refresh); self.scope.currentIndexChanged.connect(self.refresh)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); self.table.horizontalHeader().setStretchLastSection(False)
+        self.table.horizontalHeader().setMinimumSectionSize(160)
+        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        for i, width in enumerate((300, 160, 160, 180, 180, 160, 160)): self.table.setColumnWidth(i, width)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.proxy.sort(0, Qt.SortOrder.AscendingOrder); fl.addWidget(self.table); layout.addWidget(frame, 1); layout.addStretch(0)
+        self.search.textChanged.connect(self.filter_changed); self.year.currentIndexChanged.connect(self.refresh); self.scope.currentIndexChanged.connect(self.refresh)
         self.table.clicked.connect(self.open_row); self.table.activated.connect(self.open_row)
         QTimer.singleShot(0, self.refresh)
 
+    def open_files(self):
+        if self.files_overlay is not None: return
+        overlay = FileSelectionOverlay(self, self.window()); self.files_overlay = overlay
+        overlay.finished.connect(self.close_files); overlay.open()
+
+    def close_files(self, *_):
+        overlay = self.files_overlay; self.files_overlay = None
+        if overlay is not None:
+            overlay.parent().removeEventFilter(overlay); overlay.deleteLater()
+        self.reselect.setFocus()
+
+    def choose_file(self, kind, parent=None):
+        path, _ = QFileDialog.getOpenFileName(parent or self, 'Select file', '', 'Data files (*.csv *.xlsx *.xls)')
+        if not path: return
+        worker = InputLoader(kind, path); self.workers.add(worker)
+        for button in self.file_buttons: button.setEnabled(False)
+        if self.files_overlay:
+            for button in self.files_overlay.buttons: button.setEnabled(False)
+            self.files_overlay.status.setText(f'Validating {Path(path).name}…')
+        self.show_toast('Loading file', f'Validating {Path(path).name}…', busy=True)
+        worker.signals.finished.connect(lambda k, p, result, error, w=worker: self.file_loaded(w, k, p, result, error))
+        self.message.setText(f'Loading {Path(path).name}…'); QThreadPool.globalInstance().start(worker)
+
+    def file_loaded(self, worker, kind, path, result, error):
+        self.workers.discard(worker)
+        for button in self.file_buttons: button.setEnabled(True)
+        if self.files_overlay:
+            for button in self.files_overlay.buttons: button.setEnabled(True)
+        if error:
+            self.message.setText(f'Could not load {Path(path).name}: {error}. Previous valid selection retained.')
+            if self.files_overlay: self.files_overlay.status.setText(f'Could not load {Path(path).name}: {error}. Previous file retained.')
+            self.show_toast('File could not be loaded', error); return
+        if kind == 'contract': self.contract_path = path
+        else: self.consumption_path = path; self.consumption = result
+        self.file_labels[kind].setText(Path(path).name)
+        self.file_labels[kind].setToolTip(path)
+        self.rebuild_data()
+        if self.files_overlay:
+            self.files_overlay.update_files(); self.files_overlay.status.setText(f'{Path(path).name} is ready.')
+        self.show_toast('File ready', f'{Path(path).name} validated.')
+
+    def show_toast(self, title, message, busy=False):
+        if self.toast is not None: self.toast.deleteLater()
+        toast = FittingToast(self, '', 1); self.toast = toast
+        toast.destroyed.connect(lambda: setattr(self, 'toast', None) if self.toast is toast else None)
+        toast.title.setText(title); toast.message.setText(message); toast.detail.setText('Alerts'); toast.stop.hide()
+        if busy: toast.progress.setRange(0, 0)
+        else: toast.progress.hide(); toast.timer.start(4500)
+        toast.adjustSize(); toast.move(max(0, self.width() - toast.width() - 18), max(0, self.height() - toast.height() - 18)); toast.show(); toast.raise_()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, 'file_cards_layout'):
+            direction = QBoxLayout.Direction.TopToBottom if self.width() < 620 else QBoxLayout.Direction.LeftToRight
+            if self.file_cards_layout.direction() != direction: self.file_cards_layout.setDirection(direction)
+        if hasattr(self, 'toolbar_layout'):
+            direction = QBoxLayout.Direction.TopToBottom if self.width() < 1100 else QBoxLayout.Direction.LeftToRight
+            if self.toolbar_layout.direction() != direction: self.toolbar_layout.setDirection(direction)
+        if self.toast is not None:
+            self.toast.move(max(0, self.width() - self.toast.width() - 18), max(0, self.height() - self.toast.height() - 18))
+
+    def set_forecasts(self, forecasts):
+        self.forecast_results = forecasts
+        if self.consumption is not None: self.rebuild_data()
+
+    def rebuild_data(self):
+        if self.consumption is None: self.refresh(); return
+        try:
+            medications = build_medications(self.consumption, self.forecast_results)
+        except (ValueError, KeyError, TypeError) as exc:
+            self.message.setText(f'Unable to use active forecasts: {exc}'); return
+        self.medications = medications; self.by_code = {m.code: m for m in medications}
+        years = sorted({y for m in medications for y in m.actuals} | {y for m in medications for model in m.models for y in model.years})
+        selected = self.year.currentData(); self.year.blockSignals(True); self.year.clear()
+        for year in years: self.year.addItem(str(year), year)
+        if selected in years: self.year.setCurrentIndex(self.year.findData(selected))
+        elif years:
+            # Prefer the year with the most usable month/medication comparisons.
+            # The newest forecast year may have no actual observations yet.
+            def comparison_count(year):
+                return sum(len(calculate(m, self.selected_model(m), year)['matched']) for m in medications)
+            best_year = max(years, key=lambda y: (comparison_count(y), y))
+            self.year.setCurrentIndex(self.year.findData(best_year))
+        self.year.blockSignals(False); self.refresh()
+
+    def baseline_text(self):
+        baseline = self.import_baseline
+        if isinstance(baseline, dict):
+            return f"Last imported: {baseline.get('name', 'Unknown')} · {baseline.get('imported_at', 'time unavailable')}. Local changes are not automatically synchronized to other devices."
+        return 'No configuration imported. Local changes are not automatically synchronized to other devices.'
+
+    def save_configuration(self, default, thresholds, selections, baseline):
+        config = make_config(default, thresholds, selections)
+        state = json.dumps({'configuration': config, 'baseline': baseline})
+        old = self.settings.value('alert_configuration')
+        self.settings.setValue('alert_configuration', state); self.settings.sync()
+        if self.settings.status() != QSettings.Status.NoError:
+            if old is None: self.settings.remove('alert_configuration')
+            else: self.settings.setValue('alert_configuration', old)
+            self.settings.sync()
+            return False
+        self.default_threshold = default; self.thresholds = dict(thresholds); self.selections = dict(selections); self.import_baseline = baseline
+        self.refresh()
+        return True
+
+    def apply_configuration(self, config, path):
+        config = validate_config(config)
+        baseline = {'name': Path(path).name, 'imported_at': datetime.now(timezone.utc).isoformat(), 'exported_at': config['exported_at']}
+        return self.save_configuration(config['default_threshold'], config['threshold_overrides'], config['model_overrides'], baseline)
+
     def configure_thresholds(self):
         dialog = ThresholdDialog(self)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.thresholds = dialog.overrides()
-            self.settings.setValue('medication_thresholds', json.dumps(self.thresholds)); self.settings.sync()
-            self.refresh()
-            if self.settings.status() != QSettings.Status.NoError:
-                self.message.setText('Thresholds applied for this session but could not be saved.'); self.message.show()
+        if dialog.exec() == QDialog.DialogCode.Accepted and not getattr(dialog, 'accepted_import', False):
+            if self.save_configuration(dialog.default.value(), dialog.overrides(), self.selections, self.import_baseline):
+                self.show_toast('Thresholds saved', 'Default and custom thresholds have been updated.')
+            else:
+                QMessageBox.warning(self, 'Save failed', 'Thresholds could not be saved. Local settings were not changed.')
+        elif getattr(dialog, 'accepted_import', False):
+            self.show_toast('Configuration imported', 'Local settings were replaced.')
         dialog.deleteLater()
 
     def selected_model(self, medication):
         name = self.selections.get(medication.code)
         return next((m for m in medication.models if m.name == name), None) or best_model(medication)
 
+    def model_description(self, medication):
+        saved = self.selections.get(medication.code)
+        model = self.selected_model(medication)
+        if saved and not any(m.name == saved for m in medication.models):
+            prefix = f'Manual model {saved} is unavailable. '
+            return prefix + (f'Default fallback: {model.name} · validation RMSE {qty(model.rmse)}' if model else 'Default recommendation unavailable; choose an available model.')
+        if model:
+            return f"{'Manual' if saved else 'Default'}: {model.name} · validation RMSE {qty(model.rmse)}"
+        return 'Default recommendation unavailable: validation scores, periods or horizons cannot be compared. Choose an available model.'
+
+    def result_for(self, medication, model):
+        result = calculate(medication, model, self.year.currentData())
+        result['model_description'] = self.model_description(medication)
+        result['threshold'] = self.thresholds.get(medication.code, self.default_threshold)
+        result['state'] = demand_state(result, result['threshold'])
+        return result
+
+    def default_threshold_changed(self, value):
+        if not self.save_configuration(value, self.thresholds, self.selections, self.import_baseline):
+            self.message.setText('Threshold could not be saved.'); self.message.show()
+
+    def reset_model_selections(self):
+        if self.save_configuration(self.default_threshold, self.thresholds, {}, self.import_baseline):
+            self.show_toast('Models reset', 'All medications now use Default model selection.')
+        else:
+            self.message.setText('Model selections could not be reset and saved.'); self.message.show()
+
     def set_model(self, code, name):
-        self.selections[code] = name; self.refresh()
+        selections = dict(self.selections)
+        if name: selections[code] = name
+        else: selections.pop(code, None)
+        if self.save_configuration(self.default_threshold, self.thresholds, selections, self.import_baseline):
+            self.show_toast('Model selection saved', self.model_description(self.by_code[code]))
+        else:
+            self.message.setText('Model selection could not be saved.'); self.message.show()
 
     def filter_changed(self, value):
         self.proxy.query = value; self.proxy.setFilterFixedString(value); self.update_message()
 
     def refresh(self, *_):
         try:
+            ready = bool(self.contract_path and self.consumption_path)
+            self.files.setVisible(not ready)
+            for widget in (self.controls_widget, self.filters_widget, self.table_frame): widget.setVisible(ready)
+            if not ready:
+                missing = []
+                if not self.contract_path: missing.append('contract file')
+                if not self.consumption_path: missing.append('latest consumption history')
+                self.model.set_rows([]); self.message.setText('Select ' + ' and '.join(missing) + ' to continue.'); return
             year = self.year.currentData(); rows = []
             for medication in self.medications:
                 model = self.selected_model(medication)
-                result = calculate(medication, model, year)
-                threshold = self.thresholds.get(medication.code, self.threshold.value())
-                result['threshold'] = threshold; result['state'] = demand_state(result, threshold)
-                if self.scope.currentData() or result['state'] in ('High Demand', 'Low Demand'): rows.append((medication, model, result))
+                result = self.result_for(medication, model)
+                if self.scope.currentData() == 'All' or result['state'] == self.scope.currentData(): rows.append((medication, model, result))
             self.model.set_rows(rows)
             coverages = {tuple(calculate(m, self.selected_model(m), year)['available']) for m, _, _ in rows}
             actual_period = coverage(next(iter(coverages))) if len(coverages) == 1 else 'Varies by medication; see row details'
-            self.year.setToolTip(f'{year or "No reporting year"} · Actual months: {actual_period} · Default threshold: {self.threshold.value():g}% (initial assumption: 20%); medication overrides apply. Balance uses the full-year forecast minus recorded actuals. Discrepancy compares matching months.')
+            self.year.setToolTip(f'{year or "No reporting year"} · Actual months: {actual_period} · Default threshold: {self.default_threshold:g}%; medication overrides apply. Balance uses the full-year forecast minus recorded actuals. Discrepancy compares matching months.')
             self.update_message()
         except Exception as exc:
             self.model.set_rows([]); self.message.setText(f'Unable to load alerts: {exc}'); self.message.show()
 
     def update_message(self):
+        if not (self.contract_path and self.consumption_path): return
         count = self.proxy.rowCount()
-        self.message.setText(f'{count} medication(s) · Select a row to view forecast detail.' if count else 'No alerts match the selected year, threshold and search. Missing forecasts or actuals cannot be compared.')
+        if not self.forecast_results:
+            message = 'No active forecast is available. Generate or tag a forecast in the Forecasting workflow.'
+        else:
+            missing_forecast = sum(not m.models for m in self.medications)
+            missing_actual = sum(not m.actuals for m in self.medications)
+            message = (f'{count} medication(s) shown' if count else 'No alerts match the current filters') + f' · {missing_forecast} without a forecast · {missing_actual} without consumption. Select a row for monthly detail.'
+        negative = getattr(self.consumption, 'negative_count', 0)
+        if negative: message += f' {negative} negative consumption month(s) are included as recorded.'
+        self.message.setText(message)
         self.message.show()
 
     def open_row(self, index):
         if self.overlay is not None or not index.isValid(): return
         medication = self.model.rows[self.proxy.mapToSource(index).row()][0]
-        window = self.window(); self.overlay = AlertsOverlay(self, medication, self.dark, window)
+        window = self.window(); self.overlay = AlertsOverlay(self, medication, self.dark, window, comparison=False)
+        self.overlay.compare_requested.connect(self.promote_to_comparison)
+        self.overlay.finished.connect(self.close_overlay); self.overlay.open()
+
+    def promote_to_comparison(self, code):
+        medication = self.by_code.get(code)
+        if medication is None: return
+        if self.overlay is not None: self.overlay.reject()
+        self.open_comparison(medication=medication)
+
+    def open_comparison(self, checked=False, medication=None):
+        if self.overlay is not None or not self.medications: return
+        selected = medication or self.medications[0]
+        selected_model = self.selected_model(medication) if medication is not None else None
+        self.overlay = AlertsOverlay(self, selected, self.dark, self.window(), comparison=True)
         if self.overlay_state is not None: self.overlay.restore_state(self.overlay_state, medication)
         self.overlay.finished.connect(self.close_overlay); self.overlay.open()
 
+    def save_comparison_state(self):
+        if self.overlay is not None and self.overlay.comparison:
+            self.overlay_state = self.overlay.save_state(); self.settings.setValue('comparison_panels', json.dumps(self.overlay_state)); self.settings.sync()
+
     def close_overlay(self, *_):
-        overlay = self.overlay; self.overlay_state = overlay.save_state(); self.overlay = None; overlay.parent().removeEventFilter(overlay); overlay.deleteLater(); self.table.setFocus()
+        overlay = self.overlay
+        self.save_comparison_state()
+        self.overlay = None; overlay.parent().removeEventFilter(overlay); overlay.deleteLater(); self.table.setFocus()

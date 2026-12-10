@@ -13,6 +13,7 @@ from PySide6.QtTest import QTest
 
 from desktop_app.ui.main_window import MainWindow
 from desktop_app.ui.forecast_models import ForecastModelsDialog
+from desktop_app.ui.comparison import ComparisonPanel
 from forecast_core.models.weighted_arima_es import Cancelled
 from forecast_core.storage.forecast_results import save_forecast
 from forecast_core.tests.test_forecast_results import result as weighted_result
@@ -82,6 +83,45 @@ class ForecastModelSelectionTests(unittest.TestCase):
         self.assertEqual(w.forecast.local_rmse_value.text(), '9')
         self.assertIn('TSB', w.forecast.local_table.item(0, 3).text())
         self.assertTrue(w.run_button.isEnabled())
+
+    def test_lowest_comparable_rmse_default_and_indicator(self):
+        w = self.w
+        a = weighted_result(); b = tsb_result()
+        a['split'] = b['split'] = {'validation_start': '2023-01-01', 'validation_end': '2023-12-01'}
+        a['metrics']['validation']['ensemble']['rmse'] = 12
+        b['metrics']['validation']['tsb']['rmse'] = 2
+        w.forecast_results_by_model = {'weighted_arima_es': {'drug': a}, 'tsb': {'drug': b}}
+        w._populate_forecast_drugs(); w.forecast.drug.setCurrentText('drug'); w._display_forecast()
+        self.assertEqual(w.forecast.local_model_selector.currentData(), 'tsb')
+        self.assertIn('lowest', w.forecast.local_model_rmse.text())
+        self.assertIn('#16824c', w.forecast.local_model_rmse.styleSheet())
+        w.forecast.local_model_selector.setCurrentIndex(w.forecast.local_model_selector.findData('weighted_arima_es'))
+        self.assertIn('not lowest', w.forecast.local_model_rmse.text())
+        self.assertIn('#c43b44', w.forecast.local_model_rmse.styleSheet())
+        b['split'] = {'validation_start': '2022-01-01', 'validation_end': '2022-12-01'}
+        w._display_forecast()
+        self.assertIn('comparison unavailable', w.forecast.local_model_rmse.text())
+        self.assertEqual(w.forecast.local_model_rmse.styleSheet(), '')
+
+    def test_comparison_panel_defaults_and_ranks_models_independently(self):
+        a = weighted_result(); b = tsb_result()
+        a['split'] = b['split'] = {'validation_start': '2023-01-01', 'validation_end': '2023-12-01'}
+        a['metrics']['validation']['ensemble']['rmse'] = 12
+        b['metrics']['validation']['tsb']['rmse'] = 2
+        models = {'weighted_arima_es': {'drug': a}, 'tsb': {'drug': b}}
+        panel = ComparisonPanel(12, False, results={'drug': a}, medications=['drug'], model_results=models)
+        panel.picker.setCurrentText('drug')
+        self.assertEqual(panel.model.currentData(), 'tsb')
+        self.assertIn('lowest', panel.status.text())
+        self.assertIn('#16824c', panel.status.styleSheet())
+        panel.model.setCurrentIndex(panel.model.findData('weighted_arima_es'))
+        self.assertIn('not lowest', panel.status.text())
+        self.assertIn('#c43b44', panel.status.styleSheet())
+        b['split'] = {'validation_start': '2022-01-01', 'validation_end': '2022-12-01'}
+        panel.update_result()
+        self.assertIn('comparison unavailable', panel.status.text())
+        self.assertEqual(panel.status.styleSheet(), '')
+        panel.deleteLater()
 
     def test_load_latest_both_models_and_missing_medication(self):
         save_forecast(self.root, {'drug': weighted_result(), 'only-weighted': weighted_result('only-weighted')})

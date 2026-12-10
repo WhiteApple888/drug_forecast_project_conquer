@@ -105,7 +105,7 @@ class ForecastPage(QWidget):
         model_layout.addWidget(label("FORECAST MODEL", "eyebrow"))
         self.local_model_selector = QComboBox(); self.local_model_selector.setAccessibleName("Forecast model")
         self.local_model_selector.setToolTip("Choose a loaded forecast model for this medication.")
-        model_layout.addWidget(self.local_model_selector); model_layout.addWidget(label("Loaded models", "muted"))
+        model_layout.addWidget(self.local_model_selector); self.local_model_rmse = label("Validation RMSE unavailable", "muted", True); model_layout.addWidget(self.local_model_rmse)
         self._local_cards = (self.local_period_card, self.local_total_card, self.local_rmse_card, self.local_model_card)
         self._local_card_columns = 0
         self._reflow_local_cards(4)

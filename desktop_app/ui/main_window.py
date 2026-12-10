@@ -1,9 +1,10 @@
 from pathlib import Path
 from datetime import datetime
+from math import isfinite
 from PySide6.QtCore import Qt, Slot, QTimer
 from PySide6.QtGui import QAction, QKeySequence, QIcon, QPixmap
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
-    QFrame, QPushButton, QStackedWidget, QGridLayout, QDialog, QPlainTextEdit)
+    QFrame, QPushButton, QStackedWidget, QGridLayout, QDialog, QPlainTextEdit, QStatusBar)
 from ..controller import ForecastController
 from ..widgets.common import label
 from ..widgets.chart import HISTORY_COLOR
@@ -18,7 +19,7 @@ from ..model_settings import ModelSettings
 from .forecast_models import ForecastModelsDialog
 from .run_history import RunHistoryDialog
 from ..run_logs import make_report
-from ..forecast_models import MODEL_LABELS
+from ..forecast_models import MODEL_LABELS, comparable_forecast_scores
 from ..fitting import FittingController, LocalForecastController
 from forecast_core.models.weighted_arima_es import MODEL_LABEL
 
@@ -51,7 +52,7 @@ class MainWindow(QMainWindow):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(lambda checked=False, i=index: self.navigate(i))
             side.addWidget(button); self.nav.append(button)
-        side.addStretch(); self.side_footer = label("LOCAL WORKSPACE", "eyebrow"); self.side_note = label("Local data and examples", "muted"); side.addWidget(self.side_footer); side.addWidget(self.side_note); shell.addWidget(sidebar)
+        side.addStretch(); shell.addWidget(sidebar)
         main = QWidget(); main_layout = QVBoxLayout(main); main_layout.setContentsMargins(0,0,0,0); main_layout.setSpacing(0)
         header = QFrame(); header.setObjectName("header"); h = QGridLayout(header); h.setContentsMargins(24,12,24,12); h.setHorizontalSpacing(10); h.setVerticalSpacing(8)
         heading = QVBoxLayout(); heading.setSpacing(2); heading.addWidget(label("WORKSPACE  /  OVERVIEW", "eyebrow")); heading.addWidget(label("Forecast planning", "headerTitle")); h.addLayout(heading, 0, 0); h.setColumnStretch(1, 1)
@@ -100,7 +101,9 @@ class MainWindow(QMainWindow):
         self.inputs.browser.artifact_stopped.connect(self._artifact_stopped)
         self.inputs.browser.artifact_changed.connect(self._model_tag_changed)
         for page in (self.preparation, self.inputs, self.forecast, self.metrics, self.tuning, self.fitting, self.alerts): self.pages.addWidget(page)
-        main_layout.addWidget(self.pages,1); shell.addWidget(main,1)
+        main_layout.addWidget(self.pages,1)
+        self._status_bar = QStatusBar(main); self._status_bar.setSizeGripEnabled(False)
+        main_layout.addWidget(self._status_bar); shell.addWidget(main,1)
         self.inputs.browser.tags_changed.connect(self._warehouse_changed)
         self._warehouse_changed(self.inputs.browser.tagged_paths())
         self.forecast.drug.currentIndexChanged.connect(self._display_forecast)
@@ -121,6 +124,9 @@ class MainWindow(QMainWindow):
         QWidget.setTabOrder(self.theme,self.load_latest_button); QWidget.setTabOrder(self.load_latest_button,self.run_button); QWidget.setTabOrder(self.run_button,self.period)
         self.navigate(2); self.refresh_selection(); self.update_state("idle"); self.apply_theme()
 
+    def statusBar(self):
+        return self._status_bar
+
     def commit_period(self):
         text = self.period.currentText().strip()
         if text.isdigit() and 0 <= int(text) <= 36:
@@ -132,7 +138,7 @@ class MainWindow(QMainWindow):
     def toggle_sidebar(self):
         self.collapsed = not self.collapsed
         self.sidebar.setMinimumWidth(60 if self.collapsed else 240); self.sidebar.setMaximumWidth(70 if self.collapsed else 270)
-        for item in (self.side_caption, self.side_section, self.side_footer, self.side_note): item.setVisible(not self.collapsed)
+        for item in (self.side_caption, self.side_section): item.setVisible(not self.collapsed)
         self.brand.setVisible(not self.collapsed); self.brand_mark.setVisible(not self.collapsed)
         self.sidebar_toggle.setText("›" if self.collapsed else "‹")
         self.sidebar_toggle.setToolTip("Expand sidebar" if self.collapsed else "Collapse sidebar")
@@ -451,6 +457,7 @@ class MainWindow(QMainWindow):
             self.fitting_controller.cancel()
             event.ignore()
             return
+        self.alerts.save_comparison_state()
         super().closeEvent(event)
 
     @Slot(object)
@@ -535,6 +542,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_metrics(self):
         self.metrics.set_results(self.forecast_results_by_model, self.catalog_keys)
+        self.alerts.set_forecasts(self.forecast_results_by_model)
 
     def _catalog_outcome(self, state, message):
         if state == 'error': self.statusBar().showMessage(message, 10000)
@@ -561,6 +569,11 @@ class MainWindow(QMainWindow):
             models = {self.forecast_results[selected].get('model_id', self._selected_forecast_model): self.forecast_results}
         self.forecast.local_compare.setVisible(bool(self.forecast_results or self.forecast_results_by_model))
         if models:
+            scores = comparable_forecast_scores(models, selected)
+            signature = (selected, tuple((key, id(value[selected])) for key, value in models.items()))
+            if signature != getattr(self, '_forecast_selection_signature', None):
+                self._forecast_selection_signature = signature
+                if scores: self._selected_forecast_model = min(scores, key=scores.get)
             if self._selected_forecast_model not in models:
                 self._selected_forecast_model = next(iter(models))
             self.forecast_results = models[self._selected_forecast_model]
@@ -569,6 +582,18 @@ class MainWindow(QMainWindow):
             for model_id in models: selector.addItem(MODEL_LABELS.get(model_id, model_id), model_id)
             selector.setCurrentIndex(selector.findData(self._selected_forecast_model)); selector.blockSignals(False)
             self.forecast.set_local_result(self.forecast_results[selected])
+            score = scores.get(self._selected_forecast_model)
+            indicator = self.forecast.local_model_rmse
+            if score is None:
+                result = self.forecast_results[selected]
+                family = 'ensemble' if self._selected_forecast_model == 'weighted_arima_es' else self._selected_forecast_model
+                raw = result.get('metrics', {}).get('validation', {}).get(family, {}).get('rmse')
+                text = f'{raw:,.3f}' if isinstance(raw, (int, float)) and not isinstance(raw, bool) and isfinite(raw) and raw >= 0 else 'unavailable'
+                indicator.setText(f'Validation RMSE {text} · comparison unavailable'); indicator.setStyleSheet('')
+            else:
+                lowest = score == min(scores.values())
+                indicator.setText(f"Validation RMSE {score:,.3f} · {'lowest' if lowest else 'not lowest'}")
+                indicator.setStyleSheet('color: #16824c;' if lowest else 'color: #c43b44;')
         else:
             self.forecast.clear_local_result()
             self.forecast.set_state('empty' if self.forecast_results or self.forecast_results_by_model else 'idle')

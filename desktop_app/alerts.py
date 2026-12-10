@@ -11,6 +11,8 @@ class ForecastModel:
     rmse: float | None
     # Year -> twelve monthly quantities; None means unavailable.
     years: dict
+    validation_period: tuple | None = None
+    horizon: int | None = None
 
 
 @dataclass(frozen=True)
@@ -27,9 +29,17 @@ def valid(value):
     return value is not None and isfinite(value) and value >= 0
 
 
+def valid_consumption(value):
+    return value is not None and isfinite(value)
+
+
 def best_model(medication):
-    candidates = [m for m in medication.models if valid(m.rmse)]
-    return min(candidates, key=lambda m: m.rmse, default=None)
+    candidates = [m for m in medication.models if isinstance(m.rmse, (int, float)) and not isinstance(m.rmse, bool) and valid(m.rmse)]
+    if not candidates or any(not m.validation_period or not m.horizon for m in candidates):
+        return None
+    if len({(m.validation_period, m.horizon) for m in candidates}) != 1:
+        return None
+    return min(candidates, key=lambda m: m.rmse)
 
 
 def months_for(mapping, year):
@@ -40,7 +50,7 @@ def months_for(mapping, year):
 def calculate(medication, model, year):
     forecast = months_for(model.years, year) if model else (None,) * 12
     actual = months_for(medication.actuals, year)
-    available = [i for i, v in enumerate(actual) if valid(v)]
+    available = [i for i, v in enumerate(actual) if valid_consumption(v)]
     matched = [i for i in available if valid(forecast[i])]
     annual = sum(forecast) if all(valid(v) for v in forecast) else None
     consumed = sum(actual[i] for i in available) if available else None
@@ -49,7 +59,7 @@ def calculate(medication, model, year):
     baseline = sum(forecast[i] for i in matched)
     percentage = difference / baseline * 100 if difference is not None and baseline > 0 else None
     monthly = tuple((actual[i] - forecast[i]) / forecast[i] * 100
-                    if valid(actual[i]) and valid(forecast[i]) and forecast[i] > 0 else None
+                    if valid_consumption(actual[i]) and valid(forecast[i]) and forecast[i] > 0 else None
                     for i in range(12))
     return dict(forecast=forecast, actual=actual, available=available, matched=matched,
                 annual=annual, consumed=consumed, balance=balance,
@@ -80,7 +90,7 @@ def sample_medications():
     medications = []
     for index, drug in enumerate(DRUGS):
         models = tuple(ForecastModel(name, METRICS[i][1],
-                         {2026: MOCK_OUTPUTS[(drug.code, name)][6:18]})
+                         {2026: MOCK_OUTPUTS[(drug.code, name)][6:18]}, ("2025-01-01", "2025-12-01"), 12)
                        for i, name in enumerate(MODEL_NAMES) if drug.forecast)
         forecast = models[0].years[2026] if models else ()
         actual = tuple(round(v * factors[index]) for v in forecast[:6]) if forecast else ()
