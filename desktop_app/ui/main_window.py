@@ -73,7 +73,7 @@ class MainWindow(QMainWindow):
         self.catalog_controller.result.connect(self._catalog_result)
         self.catalog_controller.outcome.connect(self._catalog_outcome)
         self.catalog_controller.stopped.connect(self._catalog_stopped)
-        self.catalog_dataset = None; self.catalog_keys = []; self.catalog_pending = None
+        self.catalog_dataset = None; self.catalog_keys = []; self.catalog_codes = {}; self.catalog_pending = None
         self.forecast_results = {}
         self.forecast_results_by_model = {}
         self._selected_forecast_model = 'weighted_arima_es'
@@ -287,6 +287,8 @@ class MainWindow(QMainWindow):
         if self.inputs.browser.artifact_task is not None:
             self.statusBar().showMessage('Wait for the warehouse model tag update to finish.', 8000)
             return False
+        inputs = dict(inputs)
+        inputs.setdefault('codes', dict(self.catalog_codes))
         self.local_operation = operation
         self._local_started_at = datetime.now().astimezone()
         self._local_inputs = inputs
@@ -346,6 +348,7 @@ class MainWindow(QMainWindow):
                 self._display_forecast()
             self._refresh_metrics()
         if self.local_operation in ('multi_predict', 'load_forecasts'):
+            self.forecast.references = result.get('references', {})
             models = result['models']
             self._prediction_succeeded = bool(models)
             for model_id in result['attempted_models']:
@@ -524,7 +527,7 @@ class MainWindow(QMainWindow):
         if paths == previous and (self.catalog_dataset is not None or self.catalog_controller.busy or not paths):
             return
         self.catalog_pending = paths[0] if len(paths) == 1 else None
-        self.catalog_dataset = None; self.catalog_keys = []; self.forecast_results = {}; self.forecast_results_by_model = {}
+        self.catalog_dataset = None; self.catalog_keys = []; self.catalog_codes = {}; self.forecast_results = {}; self.forecast_results_by_model = {}
         self.forecast.drug.clear(); self.forecast.clear_local_result()
         self._refresh_metrics()
         if len(paths) > 1:
@@ -539,7 +542,7 @@ class MainWindow(QMainWindow):
     def _catalog_result(self, result):
         if self.controller.tagged_files['consumption_data'] != [result['dataset']] or self.catalog_pending:
             return
-        self.catalog_dataset = result['dataset']; self.catalog_keys = result['keys']
+        self.catalog_dataset = result['dataset']; self.catalog_keys = result['keys']; self.catalog_codes = result.get('codes', {})
         self._populate_forecast_drugs()
         self._display_forecast()
         self._refresh_metrics()

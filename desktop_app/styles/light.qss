@@ -154,3 +154,11 @@ QListWidget#preparationHistory { background: #ffffff; border: 1px solid #d8e3df;
 QListWidget#preparationHistory::item { padding: 14px; border-bottom: 1px solid #e1e9e6; }
 QListWidget#preparationHistory::item:hover { background: #eff8f5; }
 QListWidget#preparationHistory::item:selected { background: #d8eee7; color: #163b32; }
+
+QToolButton#forecastDisclosure { background: #f5f9f8; color: #253337; border: 1px solid #dfeae6; border-radius: 8px; padding: 10px 12px; text-align: left; font-size: 15px; font-weight: 700; }
+QToolButton#forecastDisclosure:hover { background: #eaf5f1; border-color: #b6d5ca; }
+QToolButton#forecastDisclosure:pressed { background: #dcefe8; }
+QToolButton#forecastDisclosure:focus { border: 1px solid #4d9e90; }
+QFrame#purchaseReferenceRow { background: #f8fbfa; border: 1px solid #e2ebe8; border-radius: 8px; }
+QLabel#referenceCode { color: #2d5550; font-size: 12px; font-weight: 700; }
+QLabel#referenceValue { color: #435b58; font-size: 12px; }

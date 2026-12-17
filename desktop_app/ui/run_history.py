@@ -36,18 +36,18 @@ class ResultModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(self.rows)
 
     def columnCount(self, parent=QModelIndex()):
-        return 4
+        return 5
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
-            return ('Status', 'Model', 'Medication', 'Details')[section]
+            return ('Status', 'Model', 'Medication', 'Final_Code', 'Details')[section]
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         if not index.isValid(): return None
         row = self.rows[index.row()]
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
             detail = row['detail'].splitlines()[0] if row['detail'] else ('Artifact saved' if row['artifact'] else 'Completed' if row['status'] == 'succeeded' else 'Not processed')
-            return (row['status'].capitalize(), MODEL_LABELS.get(row['model'], row['model']), row['medication'], detail)[index.column()]
+            return (row['status'].capitalize(), MODEL_LABELS.get(row['model'], row['model']), row['medication'], row.get('final_code') or '—', detail)[index.column()]
 
 
 class PreparationStageModel(QAbstractTableModel):
@@ -81,7 +81,7 @@ class ResultFilter(QSortFilterProxyModel):
         row = self.sourceModel().rows[source_row]
         return ((self.status == 'all' or row['status'] == self.status)
                 and (not self.model_id or row['model'] == self.model_id)
-                and self.query in row['medication'].casefold())
+                and self.query in (row['medication'] + ' ' + (row.get('final_code') or '')).casefold())
 
 
 class RunHistoryDialog(QDialog):

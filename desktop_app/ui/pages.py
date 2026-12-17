@@ -4,7 +4,8 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QComboBox,
     QProgressBar, QStackedWidget, QTableView, QHeaderView, QAbstractItemView, QGridLayout,
-    QCheckBox, QTableWidget, QTableWidgetItem, QCompleter, QSizePolicy)
+    QCheckBox, QTableWidget, QTableWidgetItem, QCompleter, QSizePolicy, QToolButton, QFrame)
+from ..purchase_reference import matching_references
 from ..forecast_models import MODEL_LABELS
 from ..mock_data import METRICS, GLOSSARY, FORECAST_MONTHS, MODEL_NAMES, MOCK_OUTPUTS, PERIODS
 from ..models.forecast_table import ForecastTableModel
@@ -84,6 +85,9 @@ class ForecastPage(QWidget):
         self.period.setInsertPolicy(QComboBox.InsertPolicy.NoInsert); self.period.setValidator(QIntValidator(0, 36, self.period))
         self.period.setCurrentIndex(12); self.period.setAccessibleName("Forecast period")
         self.period.setToolTip("Choose the forecast period for the next run"); period_field.addWidget(self.period)
+        self.local_code = label("", "muted", True); self.local_code.setTextFormat(Qt.TextFormat.PlainText)
+        self.local_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.local_code.hide(); drug_field.addWidget(self.local_code)
         fields.addLayout(drug_field, 3); fields.addLayout(period_field, 1)
         settings_layout.addLayout(fields); self.layout.addWidget(settings)
         self.local_cards = QWidget(); self.local_cards_layout = QGridLayout(self.local_cards)
@@ -100,7 +104,11 @@ class ForecastPage(QWidget):
         self.local_rmse_card = card(); rmse_layout = card_layout(self.local_rmse_card, 16, 6)
         rmse_layout.addWidget(label("VALIDATION RMSE", "eyebrow"))
         self.local_rmse_value = label("—", "kpiValue"); self.local_rmse_value.setAccessibleName("Validation RMSE")
-        rmse_layout.addWidget(self.local_rmse_value); rmse_layout.addWidget(label("units · validation", "muted"))
+        rmse_layout.addWidget(self.local_rmse_value)
+        self.local_validation_period = label("Validation dates unavailable", "muted", True)
+        self.local_validation_period.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.local_validation_period.setAccessibleName("Validation period")
+        rmse_layout.addWidget(self.local_validation_period)
         self.local_model_card = card(); model_layout = card_layout(self.local_model_card, 16, 6)
         model_layout.addWidget(label("FORECAST MODEL", "eyebrow"))
         self.local_model_selector = QComboBox(); self.local_model_selector.setAccessibleName("Forecast model")
@@ -115,10 +123,21 @@ class ForecastPage(QWidget):
         local_chart_layout.addWidget(label("Historical & forecast", "sectionTitle"))
         self.local_chart = ForecastChart(); local_chart_layout.addWidget(self.local_chart)
         self.local_chart_card.hide(); self.layout.addWidget(self.local_chart_card)
+        self.references = {}
+        self.reference_card = card(); reference_layout = card_layout(self.reference_card, 18, 12)
+        reference_layout.addWidget(label("Purchase & award reference", "sectionTitle"))
+        reference_layout.addWidget(label("Purchasing details matched by item code", "muted", True))
+        self.reference_rows = QVBoxLayout(); self.reference_rows.setSpacing(8)
+        reference_layout.addLayout(self.reference_rows)
+        self.reference_card.hide()
         self.local_result = card(); local_layout = card_layout(self.local_result, 18, 8)
-        local_layout.addWidget(label("Monthly forecast", "sectionTitle"))
-        self.local_summary = label("", "muted", True); self.local_summary.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred); local_layout.addWidget(self.local_summary)
-        self.local_metrics = label("", "muted", True); local_layout.addWidget(self.local_metrics)
+        self.local_grid_toggle = QToolButton(); self.local_grid_toggle.setObjectName("forecastDisclosure"); self.local_grid_toggle.setText("Monthly forecast")
+        self.local_grid_toggle.setCheckable(True); self.local_grid_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.local_grid_toggle.setArrowType(Qt.ArrowType.RightArrow); self.local_grid_toggle.setAccessibleName("Monthly forecast")
+        self.local_grid_toggle.setToolTip("Show monthly forecast values")
+        self.local_grid_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.local_grid_toggle.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        local_layout.addWidget(self.local_grid_toggle)
         self.local_table = QTableWidget(0, 4)
         self.local_table.setHorizontalHeaderLabels(["Period", "Forecast quantity", "SBA classification", "Model"])
         self.local_table.setAccessibleName("Monthly forecast table")
@@ -127,7 +146,11 @@ class ForecastPage(QWidget):
         self.local_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.local_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.local_table.setMinimumHeight(220)
-        local_layout.addWidget(self.local_table); self.local_result.hide(); self.layout.addWidget(self.local_result)
+        local_layout.addWidget(self.local_table); self.local_table.hide()
+        self.local_grid_toggle.toggled.connect(self.local_table.setVisible)
+        self.local_grid_toggle.toggled.connect(lambda expanded: self._set_disclosure_state(self.local_grid_toggle, expanded))
+        self.local_result.hide(); self.layout.addWidget(self.local_result)
+        self.layout.addWidget(self.reference_card)
         self.state_stack = QStackedWidget(); self.layout.addWidget(self.state_stack, 1)
         self.idle = self._message("Ready when you are", "Tag a monthly consumption file and fit models, then run a forecast.")
         self.busy = self._message("Preparing results", "Forecasting runs in the background.", True)
@@ -166,13 +189,53 @@ class ForecastPage(QWidget):
         self.chart = ForecastChart(); self.chart_toggle.toggled.connect(self.chart.setVisible); chart_layout.addWidget(self.chart)
         ready_layout.addWidget(chart_card)
         table_card = card(); table_layout = card_layout(table_card,18,8)
-        table_layout.addWidget(label("Monthly forecast", "sectionTitle")); table_layout.addWidget(label("Example quantities for the selected period", "muted"))
+        self.grid_toggle = QToolButton(); self.grid_toggle.setObjectName("forecastDisclosure"); self.grid_toggle.setText("Monthly forecast"); self.grid_toggle.setCheckable(True)
+        self.grid_toggle.setAccessibleName("Monthly forecast"); self.grid_toggle.setToolTip("Show monthly forecast values")
+        self.grid_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.grid_toggle.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.grid_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon); self.grid_toggle.setArrowType(Qt.ArrowType.RightArrow)
+        table_layout.addWidget(self.grid_toggle)
         self.table = QTableView(); self.model = ForecastTableModel(self.table); self.table.setModel(self.model)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().hide(); self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setMinimumHeight(220); self.table.setAccessibleName("Monthly forecast table")
-        table_layout.addWidget(self.table); ready_layout.addWidget(table_card); ready_layout.addStretch()
+        table_layout.addWidget(self.table); self.table.hide()
+        self.grid_toggle.toggled.connect(self.table.setVisible)
+        self.grid_toggle.toggled.connect(lambda expanded: self._set_disclosure_state(self.grid_toggle, expanded))
+        ready_layout.addWidget(table_card); ready_layout.addStretch()
         self.state_stack.addWidget(ready); outer.addWidget(scroll_page(content))
+
+    @staticmethod
+    def _set_disclosure_state(button, expanded):
+        button.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow)
+        button.setToolTip("Hide monthly forecast values" if expanded else "Show monthly forecast values")
+
+    def _set_reference_rows(self, matches, code):
+        while self.reference_rows.count():
+            item = self.reference_rows.takeAt(0)
+            if item.widget():
+                item.widget().hide()
+                item.widget().deleteLater()
+        if not matches:
+            message = "No matching purchase and award reference." if code else "Final_Code unavailable; purchase and award reference cannot be matched."
+            self.reference_rows.addWidget(label(message, "muted", True))
+            return
+        for item in matches:
+            row = QFrame(); row.setObjectName("purchaseReferenceRow")
+            row_layout = QVBoxLayout(row); row_layout.setContentsMargins(14, 12, 14, 12); row_layout.setSpacing(10)
+            row_layout.addWidget(label(f"ITEM CODE  ·  {item['code']}", "referenceCode", True))
+            fields = QHBoxLayout(); fields.setSpacing(20)
+            for title, value, stretch in (("MPP & MSP", item['mpp_msp'], 1), ("BUYER’S NOTES", item['notes'], 3)):
+                column = QVBoxLayout(); column.setSpacing(4)
+                column.addWidget(label(title, "eyebrow"))
+                text = label(value or "—", "referenceValue", True)
+                text.setTextFormat(Qt.TextFormat.PlainText)
+                text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+                column.addWidget(text); column.addStretch()
+                fields.addLayout(column, stretch)
+            row_layout.addLayout(fields)
+            self.reference_rows.addWidget(row)
 
     @staticmethod
     def _format_number(value):
@@ -208,11 +271,14 @@ class ForecastPage(QWidget):
             self.local_model_selector.blockSignals(True)
             self.local_model_selector.addItem(model_name, model_id)
             self.local_model_selector.blockSignals(False)
-        self.local_summary.setText(f"{result['gpo_key']} · fitted through {result['last_month']}")
+        code = (result.get('dataset') or {}).get('final_code') or result.get('final_code') or ''
+        self.local_code.setText(f"Final_Code: {code or '—'}"); self.local_code.show()
+        matches = matching_references(code, self.references)
+        self._set_reference_rows(matches, code)
+        self.reference_card.show()
         split = result.get('split') or {}
         start, end = split.get('validation_start'), split.get('validation_end')
-        validation_label = f"Validation ({start} to {end})" if start and end else "Validation (dates unavailable)"
-        self.local_metrics.setText(validation_label + ": " + " · ".join(f"{'RMSSE (notebook)' if key == 'rmsse' else key.upper()}: {value:.3f}" if value is not None else f"{'RMSSE (notebook)' if key == 'rmsse' else key.upper()}: unavailable" for key, value in scores.items()))
+        self.local_validation_period.setText(f"{start} to {end}" if start and end else "Validation dates unavailable")
         dataset = result.get('dataset')
         category = result.get('category') or (dataset.get('category') if isinstance(dataset, dict) else None) or '—'
         category = str(category)
@@ -229,7 +295,7 @@ class ForecastPage(QWidget):
         self.controls.hide(); self.state_stack.hide()
 
     def clear_local_result(self):
-        self.local_cards.hide(); self.local_chart_card.hide(); self.local_result.hide(); self.state_stack.show()
+        self.local_cards.hide(); self.local_chart_card.hide(); self.local_result.hide(); self.reference_card.hide(); self.local_code.hide(); self.state_stack.show()
 
     def _message(self, heading, description, busy=False):
         frame = card(); layout = card_layout(frame, 24, 10); layout.addStretch();

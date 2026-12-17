@@ -101,7 +101,8 @@ class LocalForecastWorker(QObject):
         try:
             if self.operation == 'catalog':
                 from forecast_core.storage.batch import medication_keys
-                result = {'dataset': p['dataset'], 'keys': medication_keys(p['dataset'])}
+                from desktop_app.purchase_reference import medication_codes
+                result = {'dataset': p['dataset'], 'keys': medication_keys(p['dataset']), 'codes': medication_codes(p['dataset'])}
                 self.result.emit(result)
                 self.finished.emit('completed', 'Medication catalog loaded')
                 return
@@ -110,7 +111,8 @@ class LocalForecastWorker(QObject):
                 from forecast_core.storage.batch import forecast_batch
                 from forecast_core.storage.forecast_results import latest_forecast, load_forecast, save_forecast
                 models = p.get('model_ids', AVAILABLE_MODELS)
-                output = {'models': {}, 'errors': {}, 'attempted_models': []}
+                from desktop_app.purchase_reference import load_references
+                output = {'models': {}, 'errors': {}, 'attempted_models': [], 'references': load_references(p['root'])}
                 if self.operation == 'multi_predict':
                     from forecast_core.storage.batch import _read_index
                     forecast_pairs = [(model_id, key) for model_id in models for key, entries in _read_index(p['root']).items() if entries.get(model_id, {}).get('fitting')]
@@ -131,6 +133,7 @@ class LocalForecastWorker(QObject):
                         else:
                             batch = forecast_batch(p['root'], p['horizon'], cancel=self.cancel_event.is_set, model_type=model_id)
                             records = batch['successes']
+                            forecast_report.setdefault('codes', {}).update({(model_id, key): item.get('dataset', {}).get('final_code', '') for key, item in records.items()})
                             forecast_report['successes'].update({(model_id, key): '' for key in records})
                             forecast_report['errors'].update({(model_id, key): error for key, error in batch['errors'].items()})
                             for key, error in batch['errors'].items(): output['errors'][f'{name} · {key}'] = error
@@ -187,6 +190,7 @@ class LocalForecastWorker(QObject):
                     self.current.emit(model_id, key)
                     self.progress.emit(completed, total)
                 result = run_all('tuning' if self.operation == 'all_tune' else 'fitting', p['dataset'], p['root'], p['model_ids'], p['settings'], cancel=self.cancel_event.is_set, progress=progress)
+                result['codes'] = p.get('codes', {})
                 report_result = result
                 self.result.emit(result)
                 message = f"{len(result['successes'])} succeeded; {len(result['errors'])} failed; {len(result['unprocessed'])} unprocessed"
@@ -207,6 +211,7 @@ class LocalForecastWorker(QObject):
                             result['save_error'] = str(exc) or type(exc).__name__
                 else:
                     result = run_batch('tuning' if self.operation == 'batch_tune' else 'fitting', p['dataset'], p['keys'], p['output_dir'], p['root'], cancel=self.cancel_event.is_set, progress=self.progress.emit, **({'settings': p['settings']} if self.operation == 'batch_tune' and 'settings' in p else {}), **({'fitting_window': p['fitting_window']} if self.operation == 'batch_fit' and 'fitting_window' in p else {}), **({'model_type': p['model_id']} if p.get('model_id', model.MODEL_ID) != model.MODEL_ID else {}))
+                    result['codes'] = p.get('codes', {})
                     report_result = result
                 self.result.emit(result)
                 errors = result['errors']
@@ -266,6 +271,8 @@ class LocalForecastWorker(QObject):
                 from desktop_app.run_logs import make_report, save_report
                 models = p.get('model_ids', [p.get('model_id', model.MODEL_ID)])
                 medications = p.get('keys', [p['key']] if 'key' in p else [])
+                if report_result is not None:
+                    report_result.setdefault('codes', p.get('codes', {}))
                 if report_result is None:
                     report_result = {'successes': {}, 'errors': {}, 'unprocessed': [(m, k) for m in models for k in medications]}
                 if self.operation.startswith('all_') and not medications:

@@ -1,7 +1,7 @@
 {
   "100.0-HYOSCINE N-BUTYLBROMIDE 10MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/100.0-HYOSCINE N-BUTYLBROMIDE 10MG TAB_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/100.0-HYOSCINE N-BUTYLBROMIDE 10MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/100.0-HYOSCINE N-BUTYLBROMIDE 10MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -27,7 +27,7 @@
   },
   "102.0-MEBEVERINE 135MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/102.0-MEBEVERINE 135MG TAB_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/102.0-MEBEVERINE 135MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/102.0-MEBEVERINE 135MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -57,7 +57,7 @@
       "fitting": "model_parameters/tsb/fitting/104.0-MIDODRINE HCL 5MG TAB_tsb_fitting_20261210_10_23.json"
     },
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/104.0-MIDODRINE HCL 5MG TAB_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/104.0-MIDODRINE HCL 5MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/104.0-MIDODRINE HCL 5MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -79,7 +79,7 @@
   },
   "10.0-CHARCOAL 50G GRANULES": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/10.0-CHARCOAL 50G GRANULES_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/10.0-CHARCOAL 50G GRANULES_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/10.0-CHARCOAL 50G GRANULES_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -105,7 +105,7 @@
   },
   "101.0-HYOSCINE N-BUTYLBROMIDE 20MG/ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/101.0-HYOSCINE N-BUTYLBROMIDE 20MG_ML INJ_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/101.0-HYOSCINE N-BUTYLBROMIDE 20MG_ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/101.0-HYOSCINE N-BUTYLBROMIDE 20MG_ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -131,7 +131,7 @@
   },
   "106.0-NEOSTIGMINE METHYLSULFATE 2.5MG/ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/106.0-NEOSTIGMINE METHYLSULFATE 2.5MG_ML INJ_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/106.0-NEOSTIGMINE METHYLSULFATE 2.5MG_ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/106.0-NEOSTIGMINE METHYLSULFATE 2.5MG_ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -157,7 +157,7 @@
   },
   "107.0-NOREPINEPHRINE 4MG/4ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/107.0-NOREPINEPHRINE 4MG_4ML INJ_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/107.0-NOREPINEPHRINE 4MG_4ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/107.0-NOREPINEPHRINE 4MG_4ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -183,13 +183,13 @@
   },
   "109.0-PHENYLEPHRINE HCL 500MCG/10ML PREFILLED SYR": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/109.0-PHENYLEPHRINE HCL 500MCG_10ML PREFILLED SYR_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/109.0-PHENYLEPHRINE HCL 500MCG_10ML PREFILLED SYR_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/109.0-PHENYLEPHRINE HCL 500MCG_10ML PREFILLED SYR_weighted_arima_es_fitting_20261210_10_21.json"
     }
   },
   "11.0-CHLORDIAZEPOXIDE 5MG, CLIDINIUM BROMIDE 2.5MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/11.0-CHLORDIAZEPOXIDE 5MG, CLIDINIUM BROMIDE 2.5MG TAB_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/11.0-CHLORDIAZEPOXIDE 5MG, CLIDINIUM BROMIDE 2.5MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/11.0-CHLORDIAZEPOXIDE 5MG, CLIDINIUM BROMIDE 2.5MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -215,7 +215,7 @@
   },
   "111.0-PYRIDOSTIGMINE 60MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/111.0-PYRIDOSTIGMINE 60MG TAB_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/111.0-PYRIDOSTIGMINE 60MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/111.0-PYRIDOSTIGMINE 60MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -241,7 +241,7 @@
   },
   "119.0-ROCURONIUM 50MG/5ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/119.0-ROCURONIUM 50MG_5ML INJ_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/119.0-ROCURONIUM 50MG_5ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/119.0-ROCURONIUM 50MG_5ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -267,7 +267,7 @@
   },
   "12.0-DANTROLENE SODIUM 25MG CAP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/12.0-DANTROLENE SODIUM 25MG CAP_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/12.0-DANTROLENE SODIUM 25MG CAP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/12.0-DANTROLENE SODIUM 25MG CAP_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -293,7 +293,7 @@
   },
   "120.0-SUGAMMADEX 200MG/2ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/120.0-SUGAMMADEX 200MG_2ML INJ_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/120.0-SUGAMMADEX 200MG_2ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/120.0-SUGAMMADEX 200MG_2ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -319,7 +319,7 @@
   },
   "121.0-TRIHEXYPHENIDYL 2MG TAB (BENZHEXOL)": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/121.0-TRIHEXYPHENIDYL 2MG TAB (BENZHEXOL)_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/121.0-TRIHEXYPHENIDYL 2MG TAB (BENZHEXOL)_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/121.0-TRIHEXYPHENIDYL 2MG TAB (BENZHEXOL)_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -345,7 +345,7 @@
   },
   "124.0-ALUMINIUM HYDROXIDE - MAGNESIUM CARBONATE CO-DRIED GEL 325MG, DICYCLOMINE HCL 2.5MG, DIMETHICONE 10MG TAB (VERAGEL DMS OR EQUIVALENT)": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/124.0-ALUMINIUM HYDROXIDE - MAGNESIUM CARBONATE CO-DRIED GEL 325MG, DICYCLOMINE HCL 2.5MG, DIMETHICONE 10MG TAB (VERAGEL DMS OR EQUIVALENT)_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/124.0-ALUMINIUM HYDROXIDE - MAGNESIUM CARBONATE CO-DRIED GEL 325MG, DICYCLOMINE HCL 2.5MG, DIMETHICONE 10MG TAB (VERAGEL DMS OR EQUIVALENT)_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/124.0-ALUMINIUM HYDROXIDE - MAGNESIUM CARBONATE CO-DRIED GEL 325MG, DICYCLOMINE HCL 2.5MG, DIMETHICONE 10MG TAB (VERAGEL DMS OR EQUIVALENT)_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -371,7 +371,7 @@
   },
   "125.0-ALUMINIUM HYDROXIDE 4% SUSP 200ML": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/125.0-ALUMINIUM HYDROXIDE 4% SUSP 200ML_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/125.0-ALUMINIUM HYDROXIDE 4% SUSP 200ML_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/125.0-ALUMINIUM HYDROXIDE 4% SUSP 200ML_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -397,7 +397,7 @@
   },
   "126.0-APREPITANT 125/80MG TRI-PACK 3S": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/126.0-APREPITANT 125_80MG TRI-PACK 3S_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/126.0-APREPITANT 125_80MG TRI-PACK 3S_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/126.0-APREPITANT 125_80MG TRI-PACK 3S_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -423,7 +423,7 @@
   },
   "129.0-BISACODYL 5MG EC TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/129.0-BISACODYL 5MG EC TAB_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/129.0-BISACODYL 5MG EC TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/129.0-BISACODYL 5MG EC TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -449,7 +449,7 @@
   },
   "13.0-DANTROLENE SODIUM 20MG INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/13.0-DANTROLENE SODIUM 20MG INJ_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/13.0-DANTROLENE SODIUM 20MG INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/13.0-DANTROLENE SODIUM 20MG INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -475,7 +475,7 @@
   },
   "130.0-BISACODYL 10MG SUPP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/130.0-BISACODYL 10MG SUPP_weighted_arima_es_tuning_20261209_17_02.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/130.0-BISACODYL 10MG SUPP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/130.0-BISACODYL 10MG SUPP_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -501,7 +501,7 @@
   },
   "131.0-BISMUTH SUBGALLATE CO SUPP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/131.0-BISMUTH SUBGALLATE CO SUPP_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/131.0-BISMUTH SUBGALLATE CO SUPP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/131.0-BISMUTH SUBGALLATE CO SUPP_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -527,13 +527,13 @@
   },
   "132.0-BUDESONIDE 3MG CAP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/132.0-BUDESONIDE 3MG CAP_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/132.0-BUDESONIDE 3MG CAP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/132.0-BUDESONIDE 3MG CAP_weighted_arima_es_fitting_20261210_10_21.json"
     }
   },
   "133.0-CHARCOAL 200MG OR 250MG CAP/TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/133.0-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/133.0-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/133.0-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -559,7 +559,7 @@
   },
   "134.0-CHARCOAL 200MG OR 250MG CAP/TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/134.0-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/134.0-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/134.0-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -585,7 +585,7 @@
   },
   "135.0-CHARCOAL 200MG OR 250MG CAP/TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/135.0-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/135.0-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/135.0-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -611,7 +611,7 @@
   },
   "137.0-CIMETIDINE 200MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/137.0-CIMETIDINE 200MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/137.0-CIMETIDINE 200MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/137.0-CIMETIDINE 200MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -637,7 +637,7 @@
   },
   "138.0-CINNARIZINE 25MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/138.0-CINNARIZINE 25MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/138.0-CINNARIZINE 25MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/138.0-CINNARIZINE 25MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -663,7 +663,7 @@
   },
   "139.0-COLONIC LAVAGE PWD SACHET": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/139.0-COLONIC LAVAGE PWD SACHET_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/139.0-COLONIC LAVAGE PWD SACHET_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/139.0-COLONIC LAVAGE PWD SACHET_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -689,7 +689,7 @@
   },
   "143.0-DIMENHYDRINATE 50MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/143.0-DIMENHYDRINATE 50MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/143.0-DIMENHYDRINATE 50MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/143.0-DIMENHYDRINATE 50MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -715,7 +715,7 @@
   },
   "145.0-DIOSMIN 450MG, HESPERIDIN 50MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/145.0-DIOSMIN 450MG, HESPERIDIN 50MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/145.0-DIOSMIN 450MG, HESPERIDIN 50MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/145.0-DIOSMIN 450MG, HESPERIDIN 50MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -741,7 +741,7 @@
   },
   "146.0-DIPHENOXYLATE HCL 2.5MG, ATROPINE SULFATE 25MCG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/146.0-DIPHENOXYLATE HCL 2.5MG, ATROPINE SULFATE 25MCG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/146.0-DIPHENOXYLATE HCL 2.5MG, ATROPINE SULFATE 25MCG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/146.0-DIPHENOXYLATE HCL 2.5MG, ATROPINE SULFATE 25MCG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -767,7 +767,7 @@
   },
   "147.0-DOMPERIDONE 10MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/147.0-DOMPERIDONE 10MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/147.0-DOMPERIDONE 10MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/147.0-DOMPERIDONE 10MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -793,7 +793,7 @@
   },
   "148.0-DOMPERIDONE 10MG SUPP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/148.0-DOMPERIDONE 10MG SUPP_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/148.0-DOMPERIDONE 10MG SUPP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/148.0-DOMPERIDONE 10MG SUPP_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -819,7 +819,7 @@
   },
   "149.0-ESOMEPRAZOLE 20MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/149.0-ESOMEPRAZOLE 20MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/149.0-ESOMEPRAZOLE 20MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/149.0-ESOMEPRAZOLE 20MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -845,13 +845,13 @@
   },
   "15.0-DROPERIDOL 2.5MG/1ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/15.0-DROPERIDOL 2.5MG_1ML INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/15.0-DROPERIDOL 2.5MG_1ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/15.0-DROPERIDOL 2.5MG_1ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     }
   },
   "150.0-ESOMEPRAZOLE 40MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/150.0-ESOMEPRAZOLE 40MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/150.0-ESOMEPRAZOLE 40MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/150.0-ESOMEPRAZOLE 40MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -877,7 +877,7 @@
   },
   "151.0-FAMOTIDINE 20MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/151.0-FAMOTIDINE 20MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/151.0-FAMOTIDINE 20MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/151.0-FAMOTIDINE 20MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -903,7 +903,7 @@
   },
   "152.0-FOSAPREPITANT 150MG INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/152.0-FOSAPREPITANT 150MG INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/152.0-FOSAPREPITANT 150MG INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/152.0-FOSAPREPITANT 150MG INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -929,7 +929,7 @@
   },
   "153.0-GLYCEROL 2G SUPP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/153.0-GLYCEROL 2G SUPP_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/153.0-GLYCEROL 2G SUPP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/153.0-GLYCEROL 2G SUPP_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -955,7 +955,7 @@
   },
   "158.0-ISPAGHULA HUSK GRANULE SACHET 3.5G": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/158.0-ISPAGHULA HUSK GRANULE SACHET 3.5G_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/158.0-ISPAGHULA HUSK GRANULE SACHET 3.5G_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/158.0-ISPAGHULA HUSK GRANULE SACHET 3.5G_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -981,7 +981,7 @@
   },
   "16.0-FAMOTIDINE 20MG/2ML PRESERVATIVE FREE INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/16.0-FAMOTIDINE 20MG_2ML PRESERVATIVE FREE INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/16.0-FAMOTIDINE 20MG_2ML PRESERVATIVE FREE INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/16.0-FAMOTIDINE 20MG_2ML PRESERVATIVE FREE INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1007,7 +1007,7 @@
   },
   "160.0-LACTULOSE 66%-67% SYR 200ML": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/160.0-LACTULOSE 66%-67% SYR 200ML_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/160.0-LACTULOSE 66%-67% SYR 200ML_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/160.0-LACTULOSE 66%-67% SYR 200ML_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1033,7 +1033,7 @@
   },
   "161.0-LACTULOSE 66%-67% SYR 1L": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/161.0-LACTULOSE 66%-67% SYR 1L_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/161.0-LACTULOSE 66%-67% SYR 1L_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/161.0-LACTULOSE 66%-67% SYR 1L_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1059,7 +1059,7 @@
   },
   "162.0-LOPERAMIDE HCL 2MG CAP/TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/162.0-LOPERAMIDE HCL 2MG CAP_TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/162.0-LOPERAMIDE HCL 2MG CAP_TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/162.0-LOPERAMIDE HCL 2MG CAP_TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1085,7 +1085,7 @@
   },
   "164.0-MAGNESIUM TRISILICATE 250MG, ALUMINIUM HYDROXIDE (DRIED GEL) 250MG, SIMETHICONE 30MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/164.0-MAGNESIUM TRISILICATE 250MG, ALUMINIUM HYDROXIDE (DRIED GEL) 250MG, SIMETHICONE 30MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/164.0-MAGNESIUM TRISILICATE 250MG, ALUMINIUM HYDROXIDE (DRIED GEL) 250MG, SIMETHICONE 30MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/164.0-MAGNESIUM TRISILICATE 250MG, ALUMINIUM HYDROXIDE (DRIED GEL) 250MG, SIMETHICONE 30MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1111,7 +1111,7 @@
   },
   "17.0-GLYCOPYRROLATE 0.6MG/3ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/17.0-GLYCOPYRROLATE 0.6MG_3ML INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/17.0-GLYCOPYRROLATE 0.6MG_3ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/17.0-GLYCOPYRROLATE 0.6MG_3ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1137,7 +1137,7 @@
   },
   "171.0-MESALAZINE 500MG SUPP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/171.0-MESALAZINE 500MG SUPP_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/171.0-MESALAZINE 500MG SUPP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/171.0-MESALAZINE 500MG SUPP_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1163,7 +1163,7 @@
   },
   "173.0-MESALAZINE 2G/30ML ENEMA": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/173.0-MESALAZINE 2G_30ML ENEMA_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/173.0-MESALAZINE 2G_30ML ENEMA_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/173.0-MESALAZINE 2G_30ML ENEMA_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1189,7 +1189,7 @@
   },
   "174.0-METOCLOPRAMIDE 10MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/174.0-METOCLOPRAMIDE 10MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/174.0-METOCLOPRAMIDE 10MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/174.0-METOCLOPRAMIDE 10MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1215,7 +1215,7 @@
   },
   "175.0-METOCLOPRAMIDE HCL (ANHYDROUS) 10MG/2ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/175.0-METOCLOPRAMIDE HCL (ANHYDROUS) 10MG_2ML INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/175.0-METOCLOPRAMIDE HCL (ANHYDROUS) 10MG_2ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/175.0-METOCLOPRAMIDE HCL (ANHYDROUS) 10MG_2ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1241,7 +1241,7 @@
   },
   "177.0-OMEPRAZOLE 20MG CAP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/177.0-OMEPRAZOLE 20MG CAP_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/177.0-OMEPRAZOLE 20MG CAP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/177.0-OMEPRAZOLE 20MG CAP_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1267,7 +1267,7 @@
   },
   "178.0-OMEPRAZOLE 40MG INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/178.0-OMEPRAZOLE 40MG INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/178.0-OMEPRAZOLE 40MG INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/178.0-OMEPRAZOLE 40MG INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1293,7 +1293,7 @@
   },
   "179.0-ONDANSETRON 8MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/179.0-ONDANSETRON 8MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/179.0-ONDANSETRON 8MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/179.0-ONDANSETRON 8MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1319,7 +1319,7 @@
   },
   "18.0-HYDROCORTISONE 10% RECTAL FOAM 14 DOSES/PACK": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/18.0-HYDROCORTISONE 10% RECTAL FOAM 14 DOSES_PACK_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/18.0-HYDROCORTISONE 10% RECTAL FOAM 14 DOSES_PACK_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/18.0-HYDROCORTISONE 10% RECTAL FOAM 14 DOSES_PACK_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1345,7 +1345,7 @@
   },
   "180.0-ONDANSETRON 4MG/2ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/180.0-ONDANSETRON 4MG_2ML INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/180.0-ONDANSETRON 4MG_2ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/180.0-ONDANSETRON 4MG_2ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1371,7 +1371,7 @@
   },
   "181.0-ONDANSETRON 8MG/4ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/181.0-ONDANSETRON 8MG_4ML INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/181.0-ONDANSETRON 8MG_4ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/181.0-ONDANSETRON 8MG_4ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1397,7 +1397,7 @@
   },
   "185.0-PANTOPRAZOLE 20MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/185.0-PANTOPRAZOLE 20MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/185.0-PANTOPRAZOLE 20MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/185.0-PANTOPRAZOLE 20MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1423,7 +1423,7 @@
   },
   "187.0-PANTOPRAZOLE 40MG INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/187.0-PANTOPRAZOLE 40MG INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/187.0-PANTOPRAZOLE 40MG INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/187.0-PANTOPRAZOLE 40MG INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1449,7 +1449,7 @@
   },
   "188.0-PROCHLORPERAZINE 5MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/188.0-PROCHLORPERAZINE 5MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/188.0-PROCHLORPERAZINE 5MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/188.0-PROCHLORPERAZINE 5MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1475,7 +1475,7 @@
   },
   "189.0-PROMETHAZINE THEOCLATE 25MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/189.0-PROMETHAZINE THEOCLATE 25MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/189.0-PROMETHAZINE THEOCLATE 25MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/189.0-PROMETHAZINE THEOCLATE 25MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1501,7 +1501,7 @@
   },
   "19.0-LAND SNAKE HEMATOPOLYVANT ANTIVENOM": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/19.0-LAND SNAKE HEMATOPOLYVANT ANTIVENOM_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/19.0-LAND SNAKE HEMATOPOLYVANT ANTIVENOM_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/19.0-LAND SNAKE HEMATOPOLYVANT ANTIVENOM_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1527,7 +1527,7 @@
   },
   "193.0-RABEPRAZOLE SODIUM 20MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/193.0-RABEPRAZOLE SODIUM 20MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/193.0-RABEPRAZOLE SODIUM 20MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/193.0-RABEPRAZOLE SODIUM 20MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1553,7 +1553,7 @@
   },
   "194.0-SENNOSIDES 7.5MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/194.0-SENNOSIDES 7.5MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/194.0-SENNOSIDES 7.5MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/194.0-SENNOSIDES 7.5MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1579,7 +1579,7 @@
   },
   "201.0-URSODEOXYCHOLIC ACID 250MG CAP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/201.0-URSODEOXYCHOLIC ACID 250MG CAP_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/201.0-URSODEOXYCHOLIC ACID 250MG CAP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/201.0-URSODEOXYCHOLIC ACID 250MG CAP_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1605,7 +1605,7 @@
   },
   "202.0-ALPRAZOLAM 0.25MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/202.0-ALPRAZOLAM 0.25MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/202.0-ALPRAZOLAM 0.25MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/202.0-ALPRAZOLAM 0.25MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1631,7 +1631,7 @@
   },
   "203.0-ALPRAZOLAM 0.5MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/203.0-ALPRAZOLAM 0.5MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/203.0-ALPRAZOLAM 0.5MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/203.0-ALPRAZOLAM 0.5MG TAB_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1657,7 +1657,7 @@
   },
   "204.0-BENZATROPINE MESILATE 2MG/2ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/204.0-BENZATROPINE MESILATE 2MG_2ML INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/204.0-BENZATROPINE MESILATE 2MG_2ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/204.0-BENZATROPINE MESILATE 2MG_2ML INJ_weighted_arima_es_fitting_20261210_10_21.json"
     },
     "willemain_bootstrap": {
@@ -1683,7 +1683,7 @@
   },
   "207.0-BUPROPION HCL 150MG SR TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/207.0-BUPROPION HCL 150MG SR TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/207.0-BUPROPION HCL 150MG SR TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/207.0-BUPROPION HCL 150MG SR TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1709,7 +1709,7 @@
   },
   "21.0-NITRAZEPAM 5MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/21.0-NITRAZEPAM 5MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/21.0-NITRAZEPAM 5MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/21.0-NITRAZEPAM 5MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1735,7 +1735,7 @@
   },
   "212.0-CARBIDOPA 25MG, LEVODOPA 100MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/212.0-CARBIDOPA 25MG, LEVODOPA 100MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/212.0-CARBIDOPA 25MG, LEVODOPA 100MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/212.0-CARBIDOPA 25MG, LEVODOPA 100MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1761,7 +1761,7 @@
   },
   "213.0-CARBIDOPA 25MG, LEVODOPA 250MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/213.0-CARBIDOPA 25MG, LEVODOPA 250MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/213.0-CARBIDOPA 25MG, LEVODOPA 250MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/213.0-CARBIDOPA 25MG, LEVODOPA 250MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1787,7 +1787,7 @@
   },
   "214.0-CLOBAZAM 10MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/214.0-CLOBAZAM 10MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/214.0-CLOBAZAM 10MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/214.0-CLOBAZAM 10MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1813,7 +1813,7 @@
   },
   "215.0-CLONAZEPAM 0.5MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/215.0-CLONAZEPAM 0.5MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/215.0-CLONAZEPAM 0.5MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/215.0-CLONAZEPAM 0.5MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1839,7 +1839,7 @@
   },
   "216.0-DEXMEDETOMIDINE 200MCG/2ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/216.0-DEXMEDETOMIDINE 200MCG_2ML INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/216.0-DEXMEDETOMIDINE 200MCG_2ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/216.0-DEXMEDETOMIDINE 200MCG_2ML INJ_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1865,7 +1865,7 @@
   },
   "217.0-DIAZEPAM 2MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/217.0-DIAZEPAM 2MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/217.0-DIAZEPAM 2MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/217.0-DIAZEPAM 2MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1891,7 +1891,7 @@
   },
   "218.0-DIAZEPAM 5MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/218.0-DIAZEPAM 5MG TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/218.0-DIAZEPAM 5MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/218.0-DIAZEPAM 5MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1917,7 +1917,7 @@
   },
   "22.0-NORTRIPTYLINE HCL 10MG CAP/TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/22.0-NORTRIPTYLINE HCL 10MG CAP_TAB_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/22.0-NORTRIPTYLINE HCL 10MG CAP_TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/22.0-NORTRIPTYLINE HCL 10MG CAP_TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1943,13 +1943,13 @@
   },
   "220.0-DIAZEPAM 10MG/2ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/220.0-DIAZEPAM 10MG_2ML INJ_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/220.0-DIAZEPAM 10MG_2ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/220.0-DIAZEPAM 10MG_2ML INJ_weighted_arima_es_fitting_20261210_10_22.json"
     }
   },
   "221.0-DIAZEPAM 5MG/2.5ML RECTAL TUBE": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/221.0-DIAZEPAM 5MG_2.5ML RECTAL TUBE_weighted_arima_es_tuning_20261209_17_03.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/221.0-DIAZEPAM 5MG_2.5ML RECTAL TUBE_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/221.0-DIAZEPAM 5MG_2.5ML RECTAL TUBE_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -1975,13 +1975,13 @@
   },
   "224.0-FLUMAZENIL 0.5MG/5ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/224.0-FLUMAZENIL 0.5MG_5ML INJ_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/224.0-FLUMAZENIL 0.5MG_5ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/224.0-FLUMAZENIL 0.5MG_5ML INJ_weighted_arima_es_fitting_20261210_10_22.json"
     }
   },
   "225.0-FLUNARIZINE 5MG CAP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/225.0-FLUNARIZINE 5MG CAP_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/225.0-FLUNARIZINE 5MG CAP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/225.0-FLUNARIZINE 5MG CAP_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2007,7 +2007,7 @@
   },
   "226.0-GABAPENTIN 100MG CAP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/226.0-GABAPENTIN 100MG CAP_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/226.0-GABAPENTIN 100MG CAP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/226.0-GABAPENTIN 100MG CAP_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2033,7 +2033,7 @@
   },
   "227.0-GABAPENTIN 300MG CAP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/227.0-GABAPENTIN 300MG CAP_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/227.0-GABAPENTIN 300MG CAP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/227.0-GABAPENTIN 300MG CAP_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2059,7 +2059,7 @@
   },
   "228.0-GABAPENTIN 400MG CAP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/228.0-GABAPENTIN 400MG CAP_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/228.0-GABAPENTIN 400MG CAP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/228.0-GABAPENTIN 400MG CAP_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2085,7 +2085,7 @@
   },
   "229.0-LAMOTRIGINE 50MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/229.0-LAMOTRIGINE 50MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/229.0-LAMOTRIGINE 50MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/229.0-LAMOTRIGINE 50MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2111,7 +2111,7 @@
   },
   "230.0-LAMOTRIGINE 100MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/230.0-LAMOTRIGINE 100MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/230.0-LAMOTRIGINE 100MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/230.0-LAMOTRIGINE 100MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2137,7 +2137,7 @@
   },
   "232.0-LEVETIRACETAM 250MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/232.0-LEVETIRACETAM 250MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/232.0-LEVETIRACETAM 250MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/232.0-LEVETIRACETAM 250MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2163,7 +2163,7 @@
   },
   "233.0-LEVETIRACETAM 500MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/233.0-LEVETIRACETAM 500MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/233.0-LEVETIRACETAM 500MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/233.0-LEVETIRACETAM 500MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2189,7 +2189,7 @@
   },
   "234.0-LEVETIRACETAM 1000MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/234.0-LEVETIRACETAM 1000MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/234.0-LEVETIRACETAM 1000MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/234.0-LEVETIRACETAM 1000MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2215,7 +2215,7 @@
   },
   "235.0-LEVETIRACETAM 100MG/ML SOLN 300ML": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/235.0-LEVETIRACETAM 100MG_ML SOLN 300ML_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/235.0-LEVETIRACETAM 100MG_ML SOLN 300ML_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/235.0-LEVETIRACETAM 100MG_ML SOLN 300ML_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2241,7 +2241,7 @@
   },
   "236.0-LEVETIRACETAM 500MG/5ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/236.0-LEVETIRACETAM 500MG_5ML INJ_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/236.0-LEVETIRACETAM 500MG_5ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/236.0-LEVETIRACETAM 500MG_5ML INJ_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2267,7 +2267,7 @@
   },
   "238.0-LEVODOPA 100MG,BENSERAZIDE 25MG HBS CAP": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/238.0-LEVODOPA 100MG,BENSERAZIDE 25MG HBS CAP_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/238.0-LEVODOPA 100MG,BENSERAZIDE 25MG HBS CAP_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/238.0-LEVODOPA 100MG,BENSERAZIDE 25MG HBS CAP_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2293,7 +2293,7 @@
   },
   "239.0-LEVODOPA 200MG,BENSERAZIDE 50MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/239.0-LEVODOPA 200MG,BENSERAZIDE 50MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/239.0-LEVODOPA 200MG,BENSERAZIDE 50MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/239.0-LEVODOPA 200MG,BENSERAZIDE 50MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2319,7 +2319,7 @@
   },
   "24.0-PANCURONIUM BR 4MG/2ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/24.0-PANCURONIUM BR 4MG_2ML INJ_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/24.0-PANCURONIUM BR 4MG_2ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/24.0-PANCURONIUM BR 4MG_2ML INJ_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2345,7 +2345,7 @@
   },
   "243.0-LORAZEPAM 0.5MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/243.0-LORAZEPAM 0.5MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/243.0-LORAZEPAM 0.5MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/243.0-LORAZEPAM 0.5MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2371,7 +2371,7 @@
   },
   "244.0-LORAZEPAM 1MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/244.0-LORAZEPAM 1MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/244.0-LORAZEPAM 1MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/244.0-LORAZEPAM 1MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2397,7 +2397,7 @@
   },
   "245.0-MIDAZOLAM 15MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/245.0-MIDAZOLAM 15MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/245.0-MIDAZOLAM 15MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/245.0-MIDAZOLAM 15MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2423,7 +2423,7 @@
   },
   "246.0-MIDAZOLAM 5MG/5ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/246.0-MIDAZOLAM 5MG_5ML INJ_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/246.0-MIDAZOLAM 5MG_5ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/246.0-MIDAZOLAM 5MG_5ML INJ_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2449,7 +2449,7 @@
   },
   "247.0-MIDAZOLAM 5MG/1ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/247.0-MIDAZOLAM 5MG_1ML INJ_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/247.0-MIDAZOLAM 5MG_1ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/247.0-MIDAZOLAM 5MG_1ML INJ_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2475,7 +2475,7 @@
   },
   "248.0-MIDAZOLAM 15MG/3ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/248.0-MIDAZOLAM 15MG_3ML INJ_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/248.0-MIDAZOLAM 15MG_3ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/248.0-MIDAZOLAM 15MG_3ML INJ_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2501,7 +2501,7 @@
   },
   "249.0-MOCLOBEMIDE 150MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/249.0-MOCLOBEMIDE 150MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/249.0-MOCLOBEMIDE 150MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/249.0-MOCLOBEMIDE 150MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2527,7 +2527,7 @@
   },
   "25.0-PHENAZOPYRIDINE HCL 100MG TAB": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/25.0-PHENAZOPYRIDINE HCL 100MG TAB_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/25.0-PHENAZOPYRIDINE HCL 100MG TAB_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/25.0-PHENAZOPYRIDINE HCL 100MG TAB_weighted_arima_es_fitting_20261210_10_22.json"
     },
     "willemain_bootstrap": {
@@ -2553,7 +2553,7 @@
   },
   "250.0-NALOXONE HCL 400MCG/ML INJ": {
     "weighted_arima_es": {
-      "tuning": "model_parameters/weighted_arima_es/tuning/250.0-NALOXONE HCL 400MCG_ML INJ_weighted_arima_es_tuning_20261209_17_04.json",
+      "tuning": "model_parameters/weighted_arima_es/tuning/250.0-NALOXONE HCL 400MCG_ML INJ_weighted_arima_es_tuning_20261217_16_13.json",
       "fitting": "model_parameters/weighted_arima_es/fitting/250.0-NALOXONE HCL 400MCG_ML INJ_weighted_arima_es_fitting_20261210_10_22.json"
     }
   },
@@ -4087,6 +4087,954 @@
     "lightgbm": {
       "tuning": "model_parameters/lightgbm/tuning/96.0-EPINEPHRINE 0.3MG_0.3ML PREFILLED INJ_lightgbm_tuning_20261209_17_54.json",
       "fitting": "model_parameters/lightgbm/fitting/96.0-EPINEPHRINE 0.3MG_0.3ML PREFILLED INJ_lightgbm_fitting_20261210_10_25.json"
+    }
+  },
+  "10-CHARCOAL 50G GRANULES": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/10-CHARCOAL 50G GRANULES_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/10-CHARCOAL 50G GRANULES_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "100-HYOSCINE N-BUTYLBROMIDE 10MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/100-HYOSCINE N-BUTYLBROMIDE 10MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/100-HYOSCINE N-BUTYLBROMIDE 10MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "101-HYOSCINE N-BUTYLBROMIDE 20MG/ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/101-HYOSCINE N-BUTYLBROMIDE 20MG_ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/101-HYOSCINE N-BUTYLBROMIDE 20MG_ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "102-MEBEVERINE 135MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/102-MEBEVERINE 135MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/102-MEBEVERINE 135MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "104-MIDODRINE HCL 5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/104-MIDODRINE HCL 5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/104-MIDODRINE HCL 5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "106-NEOSTIGMINE METHYLSULFATE 2.5MG/ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/106-NEOSTIGMINE METHYLSULFATE 2.5MG_ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/106-NEOSTIGMINE METHYLSULFATE 2.5MG_ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "109-PHENYLEPHRINE HCL 500MCG/10ML PREFILLED SYR": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/109-PHENYLEPHRINE HCL 500MCG_10ML PREFILLED SYR_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/109-PHENYLEPHRINE HCL 500MCG_10ML PREFILLED SYR_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "11-CHLORDIAZEPOXIDE 5MG, CLIDINIUM BROMIDE 2.5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/11-CHLORDIAZEPOXIDE 5MG, CLIDINIUM BROMIDE 2.5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/11-CHLORDIAZEPOXIDE 5MG, CLIDINIUM BROMIDE 2.5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "111-PYRIDOSTIGMINE 60MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/111-PYRIDOSTIGMINE 60MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/111-PYRIDOSTIGMINE 60MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "119-ROCURONIUM 50MG/5ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/119-ROCURONIUM 50MG_5ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/119-ROCURONIUM 50MG_5ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "12-DANTROLENE SODIUM 25MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/12-DANTROLENE SODIUM 25MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/12-DANTROLENE SODIUM 25MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "120-SUGAMMADEX 200MG/2ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/120-SUGAMMADEX 200MG_2ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/120-SUGAMMADEX 200MG_2ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "121-TRIHEXYPHENIDYL 2MG TAB (BENZHEXOL)": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/121-TRIHEXYPHENIDYL 2MG TAB (BENZHEXOL)_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/121-TRIHEXYPHENIDYL 2MG TAB (BENZHEXOL)_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "124-ALUMINIUM HYDROXIDE - MAGNESIUM CARBONATE CO-DRIED GEL 325MG, DICYCLOMINE HCL 2.5MG, DIMETHICONE 10MG TAB (VERAGEL DMS OR EQUIVALENT)": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/124-ALUMINIUM HYDROXIDE - MAGNESIUM CARBONATE CO-DRIED GEL 325MG, DICYCLOMINE HCL 2.5MG, DIMETHICONE 10MG TAB (VERAGEL DMS OR EQUIVALENT)_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/124-ALUMINIUM HYDROXIDE - MAGNESIUM CARBONATE CO-DRIED GEL 325MG, DICYCLOMINE HCL 2.5MG, DIMETHICONE 10MG TAB (VERAGEL DMS OR EQUIVALENT)_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "125-ALUMINIUM HYDROXIDE 4% SUSP 200ML": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/125-ALUMINIUM HYDROXIDE 4% SUSP 200ML_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/125-ALUMINIUM HYDROXIDE 4% SUSP 200ML_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "126-APREPITANT 125/80MG TRI-PACK 3S": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/126-APREPITANT 125_80MG TRI-PACK 3S_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/126-APREPITANT 125_80MG TRI-PACK 3S_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "129-BISACODYL 5MG EC TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/129-BISACODYL 5MG EC TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/129-BISACODYL 5MG EC TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "13-DANTROLENE SODIUM 20MG INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/13-DANTROLENE SODIUM 20MG INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/13-DANTROLENE SODIUM 20MG INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "130-BISACODYL 10MG SUPP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/130-BISACODYL 10MG SUPP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/130-BISACODYL 10MG SUPP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "132-BUDESONIDE 3MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/132-BUDESONIDE 3MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/132-BUDESONIDE 3MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "135-CHARCOAL 200MG OR 250MG CAP/TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/135-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/135-CHARCOAL 200MG OR 250MG CAP_TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "137-CIMETIDINE 200MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/137-CIMETIDINE 200MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/137-CIMETIDINE 200MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "138-CINNARIZINE 25MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/138-CINNARIZINE 25MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/138-CINNARIZINE 25MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "139-COLONIC LAVAGE PWD SACHET": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/139-COLONIC LAVAGE PWD SACHET_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/139-COLONIC LAVAGE PWD SACHET_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "142-DIBUCAINE HCL 0.5%, ESCULOSIDE 1%, HYDROCORTISONE 0.5%, NEOMYCIN B SULFATE 1% OINT 15G (PROCTOSEDYL OR EQUIVALENT)": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/142-DIBUCAINE HCL 0.5%, ESCULOSIDE 1%, HYDROCORTISONE 0.5%, NEOMYCIN B SULFATE 1% OINT 15G (PROCTOSEDYL OR EQUIVALENT)_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/142-DIBUCAINE HCL 0.5%, ESCULOSIDE 1%, HYDROCORTISONE 0.5%, NEOMYCIN B SULFATE 1% OINT 15G (PROCTOSEDYL OR EQUIVALENT)_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "145-DIOSMIN 450MG, HESPERIDIN 50MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/145-DIOSMIN 450MG, HESPERIDIN 50MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/145-DIOSMIN 450MG, HESPERIDIN 50MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "146-DIPHENOXYLATE HCL 2.5MG, ATROPINE SULFATE 25MCG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/146-DIPHENOXYLATE HCL 2.5MG, ATROPINE SULFATE 25MCG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/146-DIPHENOXYLATE HCL 2.5MG, ATROPINE SULFATE 25MCG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "147-DOMPERIDONE 10MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/147-DOMPERIDONE 10MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/147-DOMPERIDONE 10MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "15-DROPERIDOL 2.5MG/1ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/15-DROPERIDOL 2.5MG_1ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/15-DROPERIDOL 2.5MG_1ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "151-FAMOTIDINE 20MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/151-FAMOTIDINE 20MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/151-FAMOTIDINE 20MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "152-FOSAPREPITANT 150MG INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/152-FOSAPREPITANT 150MG INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/152-FOSAPREPITANT 150MG INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "158-ISPAGHULA HUSK GRANULE SACHET 3.5G": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/158-ISPAGHULA HUSK GRANULE SACHET 3.5G_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/158-ISPAGHULA HUSK GRANULE SACHET 3.5G_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "16-FAMOTIDINE 20MG/2ML PRESERVATIVE FREE INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/16-FAMOTIDINE 20MG_2ML PRESERVATIVE FREE INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/16-FAMOTIDINE 20MG_2ML PRESERVATIVE FREE INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "160-LACTULOSE 66%-67% SYR 200ML": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/160-LACTULOSE 66%-67% SYR 200ML_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/160-LACTULOSE 66%-67% SYR 200ML_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "161-LACTULOSE 66%-67% SYR 1L": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/161-LACTULOSE 66%-67% SYR 1L_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/161-LACTULOSE 66%-67% SYR 1L_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "162-LOPERAMIDE HCL 2MG CAP/TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/162-LOPERAMIDE HCL 2MG CAP_TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/162-LOPERAMIDE HCL 2MG CAP_TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "164-MAGNESIUM TRISILICATE 250MG, ALUMINIUM HYDROXIDE (DRIED GEL) 250MG, SIMETHICONE 30MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/164-MAGNESIUM TRISILICATE 250MG, ALUMINIUM HYDROXIDE (DRIED GEL) 250MG, SIMETHICONE 30MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/164-MAGNESIUM TRISILICATE 250MG, ALUMINIUM HYDROXIDE (DRIED GEL) 250MG, SIMETHICONE 30MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "17-GLYCOPYRROLATE 0.6MG/3ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/17-GLYCOPYRROLATE 0.6MG_3ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/17-GLYCOPYRROLATE 0.6MG_3ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "171-MESALAZINE 500MG SUPP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/171-MESALAZINE 500MG SUPP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/171-MESALAZINE 500MG SUPP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "173-MESALAZINE 2G/30ML ENEMA": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/173-MESALAZINE 2G_30ML ENEMA_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/173-MESALAZINE 2G_30ML ENEMA_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "174-METOCLOPRAMIDE 10MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/174-METOCLOPRAMIDE 10MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/174-METOCLOPRAMIDE 10MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "175-METOCLOPRAMIDE HCL (ANHYDROUS) 10MG/2ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/175-METOCLOPRAMIDE HCL (ANHYDROUS) 10MG_2ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/175-METOCLOPRAMIDE HCL (ANHYDROUS) 10MG_2ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "177-OMEPRAZOLE 20MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/177-OMEPRAZOLE 20MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/177-OMEPRAZOLE 20MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "178-OMEPRAZOLE 40MG INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/178-OMEPRAZOLE 40MG INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/178-OMEPRAZOLE 40MG INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "179-ONDANSETRON 8MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/179-ONDANSETRON 8MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/179-ONDANSETRON 8MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "18-HYDROCORTISONE 10% RECTAL FOAM 14 DOSES/PACK": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/18-HYDROCORTISONE 10% RECTAL FOAM 14 DOSES_PACK_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/18-HYDROCORTISONE 10% RECTAL FOAM 14 DOSES_PACK_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "180-ONDANSETRON 4MG/2ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/180-ONDANSETRON 4MG_2ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/180-ONDANSETRON 4MG_2ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "185-PANTOPRAZOLE 20MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/185-PANTOPRAZOLE 20MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/185-PANTOPRAZOLE 20MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "187-PANTOPRAZOLE 40MG INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/187-PANTOPRAZOLE 40MG INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/187-PANTOPRAZOLE 40MG INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "188-PROCHLORPERAZINE 5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/188-PROCHLORPERAZINE 5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/188-PROCHLORPERAZINE 5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "194-SENNOSIDES 7.5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/194-SENNOSIDES 7.5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/194-SENNOSIDES 7.5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "2-RISDIPLAM 3.75 MG/ 5 ML ORAL SOLN 80 ML": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/2-RISDIPLAM 3.75 MG_ 5 ML ORAL SOLN 80 ML_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/2-RISDIPLAM 3.75 MG_ 5 ML ORAL SOLN 80 ML_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "201-URSODEOXYCHOLIC ACID 250MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/201-URSODEOXYCHOLIC ACID 250MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/201-URSODEOXYCHOLIC ACID 250MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "202-ALPRAZOLAM 0.25MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/202-ALPRAZOLAM 0.25MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/202-ALPRAZOLAM 0.25MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "203-ALPRAZOLAM 0.5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/203-ALPRAZOLAM 0.5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/203-ALPRAZOLAM 0.5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "204-BENZATROPINE MESILATE 2MG/2ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/204-BENZATROPINE MESILATE 2MG_2ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/204-BENZATROPINE MESILATE 2MG_2ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "207-BUPROPION HCL 150MG SR TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/207-BUPROPION HCL 150MG SR TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/207-BUPROPION HCL 150MG SR TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "21-NITRAZEPAM 5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/21-NITRAZEPAM 5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/21-NITRAZEPAM 5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "212-CARBIDOPA 25MG, LEVODOPA 100MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/212-CARBIDOPA 25MG, LEVODOPA 100MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/212-CARBIDOPA 25MG, LEVODOPA 100MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "213-CARBIDOPA 25MG, LEVODOPA 250MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/213-CARBIDOPA 25MG, LEVODOPA 250MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/213-CARBIDOPA 25MG, LEVODOPA 250MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "214-CLOBAZAM 10MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/214-CLOBAZAM 10MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/214-CLOBAZAM 10MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "215-CLONAZEPAM 0.5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/215-CLONAZEPAM 0.5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/215-CLONAZEPAM 0.5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "217-DIAZEPAM 2MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/217-DIAZEPAM 2MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/217-DIAZEPAM 2MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "218-DIAZEPAM 5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/218-DIAZEPAM 5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/218-DIAZEPAM 5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "22-NORTRIPTYLINE HCL 10MG CAP/TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/22-NORTRIPTYLINE HCL 10MG CAP_TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/22-NORTRIPTYLINE HCL 10MG CAP_TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "220-DIAZEPAM 10MG/2ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/220-DIAZEPAM 10MG_2ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/220-DIAZEPAM 10MG_2ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "221-DIAZEPAM 5MG/2.5ML RECTAL TUBE": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/221-DIAZEPAM 5MG_2.5ML RECTAL TUBE_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/221-DIAZEPAM 5MG_2.5ML RECTAL TUBE_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "224-FLUMAZENIL 0.5MG/5ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/224-FLUMAZENIL 0.5MG_5ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/224-FLUMAZENIL 0.5MG_5ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "225-FLUNARIZINE 5MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/225-FLUNARIZINE 5MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/225-FLUNARIZINE 5MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "226-GABAPENTIN 100MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/226-GABAPENTIN 100MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/226-GABAPENTIN 100MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "227-GABAPENTIN 300MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/227-GABAPENTIN 300MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/227-GABAPENTIN 300MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "229-LAMOTRIGINE 50MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/229-LAMOTRIGINE 50MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/229-LAMOTRIGINE 50MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "23-NORTRIPTYLINE HCL 25MG CAP/TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/23-NORTRIPTYLINE HCL 25MG CAP_TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/23-NORTRIPTYLINE HCL 25MG CAP_TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "230-LAMOTRIGINE 100MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/230-LAMOTRIGINE 100MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/230-LAMOTRIGINE 100MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "235-LEVETIRACETAM 100MG/ML SOLN 300ML": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/235-LEVETIRACETAM 100MG_ML SOLN 300ML_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/235-LEVETIRACETAM 100MG_ML SOLN 300ML_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "238-LEVODOPA 100MG,BENSERAZIDE 25MG HBS CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/238-LEVODOPA 100MG,BENSERAZIDE 25MG HBS CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/238-LEVODOPA 100MG,BENSERAZIDE 25MG HBS CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "239-LEVODOPA 200MG,BENSERAZIDE 50MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/239-LEVODOPA 200MG,BENSERAZIDE 50MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/239-LEVODOPA 200MG,BENSERAZIDE 50MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "243-LORAZEPAM 0.5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/243-LORAZEPAM 0.5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/243-LORAZEPAM 0.5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "244-LORAZEPAM 1MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/244-LORAZEPAM 1MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/244-LORAZEPAM 1MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "245-MIDAZOLAM 15MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/245-MIDAZOLAM 15MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/245-MIDAZOLAM 15MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "246-MIDAZOLAM 5MG/5ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/246-MIDAZOLAM 5MG_5ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/246-MIDAZOLAM 5MG_5ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "249-MOCLOBEMIDE 150MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/249-MOCLOBEMIDE 150MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/249-MOCLOBEMIDE 150MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "25-PHENAZOPYRIDINE HCL 100MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/25-PHENAZOPYRIDINE HCL 100MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/25-PHENAZOPYRIDINE HCL 100MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "250-NALOXONE HCL 400MCG/ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/250-NALOXONE HCL 400MCG_ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/250-NALOXONE HCL 400MCG_ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "251-NALTREXONE HCL 50MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/251-NALTREXONE HCL 50MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/251-NALTREXONE HCL 50MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "255-PHENOBARBITAL 10MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/255-PHENOBARBITAL 10MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/255-PHENOBARBITAL 10MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "256-PHENOBARBITAL 60MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/256-PHENOBARBITAL 60MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/256-PHENOBARBITAL 60MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "257-PHENTERMINE 15MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/257-PHENTERMINE 15MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/257-PHENTERMINE 15MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "26-PHENOBARBITAL SODIUM 200MG/1ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/26-PHENOBARBITAL SODIUM 200MG_1ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/26-PHENOBARBITAL SODIUM 200MG_1ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "261-PHENYTOIN SODIUM 125MG/5ML SUSP 237ML": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/261-PHENYTOIN SODIUM 125MG_5ML SUSP 237ML_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/261-PHENYTOIN SODIUM 125MG_5ML SUSP 237ML_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "262-PHENYTOIN SODIUM 250MG/5ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/262-PHENYTOIN SODIUM 250MG_5ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/262-PHENYTOIN SODIUM 250MG_5ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "263-PIRACETAM 400MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/263-PIRACETAM 400MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/263-PIRACETAM 400MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "268-PREGABALIN 75MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/268-PREGABALIN 75MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/268-PREGABALIN 75MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "270-RASAGILINE 1MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/270-RASAGILINE 1MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/270-RASAGILINE 1MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "271-RILUZOLE 50MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/271-RILUZOLE 50MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/271-RILUZOLE 50MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "272-ROPINIROLE 0.25MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/272-ROPINIROLE 0.25MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/272-ROPINIROLE 0.25MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "277-SELEGILINE HCL 5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/277-SELEGILINE HCL 5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/277-SELEGILINE HCL 5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "282-SODIUM VALPROATE 200MG/5ML SYR 300ML": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/282-SODIUM VALPROATE 200MG_5ML SYR 300ML_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/282-SODIUM VALPROATE 200MG_5ML SYR 300ML_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "285-TOPIRAMATE 25MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/285-TOPIRAMATE 25MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/285-TOPIRAMATE 25MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "286-TOPIRAMATE 50MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/286-TOPIRAMATE 50MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/286-TOPIRAMATE 50MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "287-TOPIRAMATE 100MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/287-TOPIRAMATE 100MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/287-TOPIRAMATE 100MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "288-TRAZODONE 50MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/288-TRAZODONE 50MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/288-TRAZODONE 50MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "29-PHYTOMENADIONE 10MG/1ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/29-PHYTOMENADIONE 10MG_1ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/29-PHYTOMENADIONE 10MG_1ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "290-VARENICLINE 1MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/290-VARENICLINE 1MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/290-VARENICLINE 1MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "295-ZOPICLONE 7.5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/295-ZOPICLONE 7.5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/295-ZOPICLONE 7.5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "296-CICLOSPORIN 10MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/296-CICLOSPORIN 10MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/296-CICLOSPORIN 10MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "304-MYCOPHENOLATE SODIUM 180MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/304-MYCOPHENOLATE SODIUM 180MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/304-MYCOPHENOLATE SODIUM 180MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "306-MYCOPHENOLATE SODIUM 360MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/306-MYCOPHENOLATE SODIUM 360MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/306-MYCOPHENOLATE SODIUM 360MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "308-MYCOPHENOLATE MOFETIL 500MG INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/308-MYCOPHENOLATE MOFETIL 500MG INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/308-MYCOPHENOLATE MOFETIL 500MG INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "31-PROPANTHELINE BR 15MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/31-PROPANTHELINE BR 15MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/31-PROPANTHELINE BR 15MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "311-TACROLIMUS 0.5MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/311-TACROLIMUS 0.5MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/311-TACROLIMUS 0.5MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "313-TACROLIMUS 1MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/313-TACROLIMUS 1MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/313-TACROLIMUS 1MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "317-TACROLIMUS 0.5MG PR CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/317-TACROLIMUS 0.5MG PR CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/317-TACROLIMUS 0.5MG PR CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "319-TACROLIMUS 1MG PR CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/319-TACROLIMUS 1MG PR CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/319-TACROLIMUS 1MG PR CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "321-TACROLIMUS 5MG PR CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/321-TACROLIMUS 5MG PR CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/321-TACROLIMUS 5MG PR CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "35-SODIUM BENZOATE 2G/10ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/35-SODIUM BENZOATE 2G_10ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/35-SODIUM BENZOATE 2G_10ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "36-SODIUM CALCIUM EDETATE 500MG/10ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/36-SODIUM CALCIUM EDETATE 500MG_10ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/36-SODIUM CALCIUM EDETATE 500MG_10ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "37-SODIUM TETRADECYL SULFATE 3% INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/37-SODIUM TETRADECYL SULFATE 3% INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/37-SODIUM TETRADECYL SULFATE 3% INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "38-TETRABENAZINE 25MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/38-TETRABENAZINE 25MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/38-TETRABENAZINE 25MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "39-THIAMINE HCL 100MG/2ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/39-THIAMINE HCL 100MG_2ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/39-THIAMINE HCL 100MG_2ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "41-VITAMIN B COMPLEX INJ 2ML": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/41-VITAMIN B COMPLEX INJ 2ML_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/41-VITAMIN B COMPLEX INJ 2ML_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "42-CICLOSPORIN 25MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/42-CICLOSPORIN 25MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/42-CICLOSPORIN 25MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "44-CICLOSPORIN 100MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/44-CICLOSPORIN 100MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/44-CICLOSPORIN 100MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "46-MYCOPHENOLATE MOFETIL 250MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/46-MYCOPHENOLATE MOFETIL 250MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/46-MYCOPHENOLATE MOFETIL 250MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "47-MYCOPHENOLATE MOFETIL 250MG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/47-MYCOPHENOLATE MOFETIL 250MG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/47-MYCOPHENOLATE MOFETIL 250MG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "5-ANAKINRA 100MG INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/5-ANAKINRA 100MG INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/5-ANAKINRA 100MG INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "50-ALFACALCIDOL 0.25MCG CAP/TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/50-ALFACALCIDOL 0.25MCG CAP_TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/50-ALFACALCIDOL 0.25MCG CAP_TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "51-ALFACALCIDOL 1MCG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/51-ALFACALCIDOL 1MCG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/51-ALFACALCIDOL 1MCG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "52-ALFACALCIDOL 2MCG/ML INJ 0.5ML": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/52-ALFACALCIDOL 2MCG_ML INJ 0.5ML_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/52-ALFACALCIDOL 2MCG_ML INJ 0.5ML_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "53-AMINO ACID TAB (KETOSTERIL OR EQUIVALENT)": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/53-AMINO ACID TAB (KETOSTERIL OR EQUIVALENT)_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/53-AMINO ACID TAB (KETOSTERIL OR EQUIVALENT)_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "54-ASCORBIC ACID 100MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/54-ASCORBIC ACID 100MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/54-ASCORBIC ACID 100MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "55-CALCITRIOL 0.25MCG CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/55-CALCITRIOL 0.25MCG CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/55-CALCITRIOL 0.25MCG CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "58-CYANOCOBALAMIN 1MG/ML INJ (VIT B12)": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/58-CYANOCOBALAMIN 1MG_ML INJ (VIT B12)_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/58-CYANOCOBALAMIN 1MG_ML INJ (VIT B12)_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "59-FERROUS GLUCONATE CO CAP": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/59-FERROUS GLUCONATE CO CAP_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/59-FERROUS GLUCONATE CO CAP_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "6-ASCORBIC ACID 500MG/5ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/6-ASCORBIC ACID 500MG_5ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/6-ASCORBIC ACID 500MG_5ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "60-FOLIC ACID 5MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/60-FOLIC ACID 5MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/60-FOLIC ACID 5MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "64-MECOBALAMIN 500MCG CAP/TAB (METHYCOBAL OR EQUIVALENT)": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/64-MECOBALAMIN 500MCG CAP_TAB (METHYCOBAL OR EQUIVALENT)_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/64-MECOBALAMIN 500MCG CAP_TAB (METHYCOBAL OR EQUIVALENT)_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "65-MELATONIN 2MG PR TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/65-MELATONIN 2MG PR TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/65-MELATONIN 2MG PR TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "68-PYRIDOXINE HCL 10MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/68-PYRIDOXINE HCL 10MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/68-PYRIDOXINE HCL 10MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "69-PYRIDOXINE HCL 50MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/69-PYRIDOXINE HCL 50MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/69-PYRIDOXINE HCL 50MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "7-BETHANECHOL CHLORIDE 10MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/7-BETHANECHOL CHLORIDE 10MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/7-BETHANECHOL CHLORIDE 10MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "71-THIAMINE HCL 10MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/71-THIAMINE HCL 10MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/71-THIAMINE HCL 10MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "72-VITAMIN B COMPLEX TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/72-VITAMIN B COMPLEX TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/72-VITAMIN B COMPLEX TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "73-VITAMIN B1 100MG, VITAMIN B6 200MG, VITAMIN B12 200MCG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/73-VITAMIN B1 100MG, VITAMIN B6 200MG, VITAMIN B12 200MCG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/73-VITAMIN B1 100MG, VITAMIN B6 200MG, VITAMIN B12 200MCG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "74-VITAMIN B1 100MG, VITAMIN B6 200MG, VITAMIN B12 200MCG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/74-VITAMIN B1 100MG, VITAMIN B6 200MG, VITAMIN B12 200MCG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/74-VITAMIN B1 100MG, VITAMIN B6 200MG, VITAMIN B12 200MCG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "75-VITAMIN B1 100MG, VITAMIN B6 200MG, VITAMIN B12 200MCG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/75-VITAMIN B1 100MG, VITAMIN B6 200MG, VITAMIN B12 200MCG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/75-VITAMIN B1 100MG, VITAMIN B6 200MG, VITAMIN B12 200MCG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "76-VITAMIN B1 300MG, VITAMIN B6 300MG, VITAMIN B12 1,000MCG, VITAMIN E 100 IU TAB (NEUROGEN-E OR EQUIVALENT)": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/76-VITAMIN B1 300MG, VITAMIN B6 300MG, VITAMIN B12 1,000MCG, VITAMIN E 100 IU TAB (NEUROGEN-E OR EQUIVALENT)_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/76-VITAMIN B1 300MG, VITAMIN B6 300MG, VITAMIN B12 1,000MCG, VITAMIN E 100 IU TAB (NEUROGEN-E OR EQUIVALENT)_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "79-BACLOFEN 10MG TAB": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/79-BACLOFEN 10MG TAB_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/79-BACLOFEN 10MG TAB_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "80-BOTULINUM TYPE A TOXIN 50 U INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/80-BOTULINUM TYPE A TOXIN 50 U INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/80-BOTULINUM TYPE A TOXIN 50 U INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "84-BOTULINUM TYPE A TOXIN-HAEM 500 U INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/84-BOTULINUM TYPE A TOXIN-HAEM 500 U INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/84-BOTULINUM TYPE A TOXIN-HAEM 500 U INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "85-DOBUTAMINE HCL 250MG/20ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/85-DOBUTAMINE HCL 250MG_20ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/85-DOBUTAMINE HCL 250MG_20ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "86-DONEPEZIL HCL 5MG TAB (PLAIN)": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/86-DONEPEZIL HCL 5MG TAB (PLAIN)_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/86-DONEPEZIL HCL 5MG TAB (PLAIN)_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "87-DONEPEZIL HCL 10MG TAB (PLAIN)": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/87-DONEPEZIL HCL 10MG TAB (PLAIN)_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/87-DONEPEZIL HCL 10MG TAB (PLAIN)_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "91-DOPAMINE HCL 200MG/5ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/91-DOPAMINE HCL 200MG_5ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/91-DOPAMINE HCL 200MG_5ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "93-EPHEDRINE SULFATE 30MG/ML INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/93-EPHEDRINE SULFATE 30MG_ML INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/93-EPHEDRINE SULFATE 30MG_ML INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "94-EPINEPHRINE 1:10,000 (1MG/10ML) INJ PRE-FILLED SYRINGE": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/94-EPINEPHRINE 1_10,000 (1MG_10ML) INJ PRE-FILLED SYRINGE_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/94-EPINEPHRINE 1_10,000 (1MG_10ML) INJ PRE-FILLED SYRINGE_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "95-EPINEPHRINE 1:1,000 (1MG/ML) INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/95-EPINEPHRINE 1_1,000 (1MG_ML) INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/95-EPINEPHRINE 1_1,000 (1MG_ML) INJ_weighted_arima_es_fitting_20261217_16_22.json"
+    }
+  },
+  "96-EPINEPHRINE 0.3MG/0.3ML PREFILLED INJ": {
+    "weighted_arima_es": {
+      "tuning": "model_parameters/weighted_arima_es/tuning/96-EPINEPHRINE 0.3MG_0.3ML PREFILLED INJ_weighted_arima_es_tuning_20261217_16_19.json",
+      "fitting": "model_parameters/weighted_arima_es/fitting/96-EPINEPHRINE 0.3MG_0.3ML PREFILLED INJ_weighted_arima_es_fitting_20261217_16_22.json"
     }
   }
 }

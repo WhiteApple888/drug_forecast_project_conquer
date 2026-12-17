@@ -42,6 +42,8 @@ def make_report(operation, started, models, medications, result, finished=None, 
     for pair in result.get('unprocessed', []):
         model, medication = pair if isinstance(pair, tuple) else (models[0], pair)
         outcomes.append({'status': 'unprocessed', 'model': model, 'medication': medication, 'detail': '', 'artifact': ''})
+    for row in outcomes:
+        row['final_code'] = result.get('codes', {}).get((row['model'], row['medication']), result.get('codes', {}).get(row['medication'], ''))
     counts = {status: sum(row['status'] == status for row in outcomes) for status in ('succeeded', 'failed', 'unprocessed')}
     status = 'cancelled' if result.get('cancelled') else (('partial' if counts['succeeded'] else 'failed') if error or counts['failed'] else 'completed') if operation == 'forecasting' else 'failed' if error or counts['failed'] else 'completed'
     report = {'version': VERSION, 'operation': operation, 'started_at': started.isoformat(),

@@ -316,7 +316,8 @@ class ComparisonPanel(QWidget):
             else:
                 detail += ' · comparison unavailable'
                 self.status.setStyleSheet('')
-            self.status.setText(f"{classification} · {detail}" if classification else detail)
+            code = (dataset or {}).get('final_code') or result.get('final_code') or '—'
+            self.status.setText(f"Final_Code: {code} · " + (f"{classification} · {detail}" if classification else detail))
             total = sum(result['values'])
             self.total.setText(f"{total:,.3f}".rstrip('0').rstrip('.'))
             self.chart.set_series(result['history_dates'], result['history'], result['dates'], result['values'])

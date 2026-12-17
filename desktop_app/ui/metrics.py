@@ -112,7 +112,10 @@ class MetricsPage(QWidget):
             if len(matches) == 1:
                 key = self.search.itemData(matches[0])
         has_results = any(key in records for records in self.results.values()) if key is not None else False
-        self.drug_detail.setText(str(key) if key is not None else "Choose a medication to compare its model metrics.")
+        codes = {(record.get('dataset') or {}).get('final_code') or record.get('final_code')
+                 for records in self.results.values() if (record := records.get(key))}
+        codes.discard(None); codes.discard('')
+        self.drug_detail.setText(f"{key} · Final_Code: {', '.join(sorted(codes)) if codes else '—'}" if key is not None else "Choose a medication to compare its model metrics.")
         validation = metric_rows(self.results, key, 'validation') if has_results else []
         training = metric_rows(self.results, key, 'training') if has_results else []
         available = any(value is not None for _, values in validation + training for value in values)

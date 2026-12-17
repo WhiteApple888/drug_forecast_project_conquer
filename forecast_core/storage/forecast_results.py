@@ -197,6 +197,13 @@ def save_forecast(root, results, *, timestamp=None, cancel=None):
         identifier = hashlib.sha256(key.encode('utf-8')).hexdigest()
         for part, start in enumerate(range(0, len(payload), 30000)):
             meta.append([identifier, part, payload[start:start + 30000]])
+    for sheet in (summary, values_sheet):
+        column = sheet.max_column + 1
+        sheet.cell(1, column, 'Final_Code')
+        for row in range(2, sheet.max_row + 1):
+            key = sheet.cell(row, 1).value
+            record = results.get(key, {})
+            sheet.cell(row, column, _safe((record.get('dataset') or {}).get('final_code') or record.get('final_code')))
     created_utc = datetime.now(timezone.utc).isoformat()  # noqa: UP017
     meta.append([None, -1, json.dumps({'model_id': model_id, 'schema': 2, 'created_utc': created_utc})])
     summary.freeze_panes = 'B2'; values_sheet.freeze_panes = 'C2'

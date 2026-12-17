@@ -100,6 +100,11 @@ def load_series(path, key, *, min_months=48, fitting_window=None):
             raise ForecastError(f"At least {min_months} consecutive monthly observations are required.")
         series.index.freq = 'MS'
     source = {'path': str(path), 'sha256': hashlib.sha256(raw).hexdigest(), 'gpo_key': key.strip()}
+    code_column = aliases.get('final_code')
+    if code_column is not None:
+        codes = {str(value).strip() for value in frame[code_column].dropna() if str(value).strip()}
+        if len(codes) == 1:
+            source['final_code'] = codes.pop()
     if 'history_scope' in frame and frame['history_scope'].eq('all_dates').all():
         source['history_scope'] = 'all_dates'
     for column, name in (('contract_start', 'contract_start'), ('contract_end', 'contract_end'), ('SBA_Category', 'category')):

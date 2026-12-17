@@ -127,8 +127,8 @@ class QtWorkflowTests(unittest.TestCase):
             w.fitting_dialog.checkboxes['weighted_arima_es'].click(); w.fitting_dialog.run.click()
             self.wait(lambda: not w.local_controller.busy)
             self.assertEqual(w.forecast.local_table.rowCount(), 2)
-            self.assertIn('drug', w.forecast.local_summary.text())
-            self.assertIn('RMSE', w.forecast.local_metrics.text())
+            self.assertIn('Final_Code:', w.forecast.local_code.text())
+            self.assertTrue(w.forecast.local_validation_period.text())
             self.assertFalse(hasattr(w.forecast, 'open_model_button'))
             from forecast_core.storage.forecast_results import latest_forecast, load_forecast
             saved = latest_forecast(root)
