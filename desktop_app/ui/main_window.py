@@ -92,6 +92,8 @@ class MainWindow(QMainWindow):
         self.model_settings = ModelSettings()
         self.fitting.run_all_requested.connect(lambda: self._run_all(self.fitting))
         self.tuning.run_all_requested.connect(lambda: self._run_all(self.tuning))
+        self.preparation.view_logs.clicked.connect(lambda: self._view_logs(self.preparation, 'data_preparation'))
+        self.preparation.log_warning.connect(self._log_warning)
         self.forecast.view_logs.clicked.connect(lambda: self._view_logs(self.forecast, 'forecasting'))
         self.fitting.view_logs.clicked.connect(lambda: self._view_logs(self.fitting, 'fitting'))
         self.tuning.view_logs.clicked.connect(lambda: self._view_logs(self.tuning, 'tuning'))
@@ -424,6 +426,8 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        if hasattr(self, "preparation"):
+            self.preparation.position_toast()
         if hasattr(self, "fitting_toast"):
             self._position_fitting_toast()
 

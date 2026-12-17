@@ -57,12 +57,15 @@ def make_report(operation, started, models, medications, result, finished=None, 
 def save_report(report, directory=None):
     directory = Path(directory) if directory is not None else logs_directory()
     directory.mkdir(parents=True, exist_ok=True)
-    models = report['models']
-    scope = 'run_all' if len(models) != 1 else MODEL_NAMES.get(models[0], models[0])
-    if scope != 'run_all' and models[0] not in MODELS:
-        raise ValueError('Unsupported model identifier')
     stamp = datetime.fromisoformat(report['started_at']).strftime('%Y%m%d_%H_%M')
-    base = f"{scope}_{report['operation']}_logs_{stamp}"
+    if report.get('operation') == 'data_preparation':
+        base = f'data_prep_part1_{stamp}'
+    else:
+        models = report['models']
+        scope = 'run_all' if len(models) != 1 else MODEL_NAMES.get(models[0], models[0])
+        if scope != 'run_all' and models[0] not in MODELS:
+            raise ValueError('Unsupported model identifier')
+        base = f"{scope}_{report['operation']}_logs_{stamp}"
     temp = None
     try:
         with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=directory, delete=False) as stream:
@@ -89,6 +92,8 @@ def load_report(path):
             report = json.load(stream)
         if not isinstance(report, dict) or report.get('version') != VERSION:
             raise ValueError('Unsupported report version')
+        if report.get('operation') == 'data_preparation':
+            return report
         if report.get('operation') not in ('tuning', 'fitting', 'forecasting') or not isinstance(report.get('outcomes'), list):
             raise ValueError('Invalid report structure')
         if not all(isinstance(row, dict) and row.get('status') in ('succeeded', 'failed', 'unprocessed') and isinstance(row.get('model'), str) and isinstance(row.get('medication'), str) and isinstance(row.get('detail'), str) and isinstance(row.get('artifact'), str) for row in report['outcomes']):

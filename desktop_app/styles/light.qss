@@ -149,3 +149,8 @@ QScrollArea#modelSettingsScroll QScrollBar:vertical { width: 8px; background: tr
 QScrollArea#modelSettingsScroll QScrollBar::handle:vertical { background: #a9bcb6; border-radius: 4px; min-height: 32px; }
 QScrollArea#modelSettingsScroll QScrollBar::add-line:vertical, QScrollArea#modelSettingsScroll QScrollBar::sub-line:vertical { height: 0; }
 QScrollArea#modelSettingsScroll QScrollBar::add-page:vertical, QScrollArea#modelSettingsScroll QScrollBar::sub-page:vertical { background: transparent; }
+
+QListWidget#preparationHistory { background: #ffffff; border: 1px solid #d8e3df; border-radius: 8px; outline: 0; }
+QListWidget#preparationHistory::item { padding: 14px; border-bottom: 1px solid #e1e9e6; }
+QListWidget#preparationHistory::item:hover { background: #eff8f5; }
+QListWidget#preparationHistory::item:selected { background: #d8eee7; color: #163b32; }

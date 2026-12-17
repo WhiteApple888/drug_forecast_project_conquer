@@ -103,6 +103,36 @@ class RunLogTests(unittest.TestCase):
             reopened = RunHistoryDialog(parent, 'tuning'); self.assertEqual(reopened.history.count(), 1); reopened.reject()
         parent.close()
 
+    def test_history_design_for_each_model_workflow(self):
+        for operation in ('tuning', 'fitting', 'forecasting'):
+            run_logs.save_report(self.report(operation), self.root)
+        parent = QWidget(); parent.resize(900, 600); parent.show()
+        with patch('desktop_app.ui.run_history.logs_directory', return_value=self.root):
+            for operation in ('tuning', 'fitting', 'forecasting'):
+                with self.subTest(operation=operation):
+                    dialog = RunHistoryDialog(parent, operation); dialog.open()
+                    for _ in range(100):
+                        self.app.processEvents()
+                        if dialog.history.count(): break
+                        QTest.qWait(10)
+                    self.assertEqual(dialog.history.count(), 1)
+                    item = dialog.history.item(0)
+                    self.assertIn('08 Dec 2026', item.text())
+                    self.assertIn('1 succeeded', item.text())
+                    self.assertIn('1 failed', item.text())
+                    self.assertIn('1 unprocessed', item.text())
+                    self.assertEqual(dialog.history.objectName(), 'preparationHistory')
+                    self.assertEqual(dialog.open_button.objectName(), 'primaryButton')
+                    dialog.history.setCurrentRow(0); dialog.open_button.click()
+                    for _ in range(100):
+                        self.app.processEvents()
+                        if dialog.stack.currentIndex() == 1: break
+                        QTest.qWait(10)
+                    self.assertEqual(dialog.stack.currentIndex(), 1)
+                    dialog.back.click(); self.assertEqual(dialog.stack.currentIndex(), 0)
+                    dialog.reject()
+        parent.close()
+
     def test_both_page_entry_points_and_focus_return(self):
         from desktop_app.ui.main_window import MainWindow
         with patch('desktop_app.ui.run_history.logs_directory', return_value=self.root):

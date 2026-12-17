@@ -57,8 +57,45 @@ class PreparationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Start date'):
             prepare_data([self.gsm], self.master, self.gpo, start_date='2025-02-01', end_date='2025-01-01')
 
+    def test_worker_records_late_failure_and_log_collision(self):
+        from desktop_app.ui.data_preparation import PreparationWorker
+        from desktop_app.run_logs import load_report
+        output = str(self.path / 'output.xlsx')
+        files = ([str(self.gsm)], str(self.master), str(self.gpo))
+        with patch('desktop_app.run_logs.logs_directory', return_value=self.path / 'logs'), \
+             patch('forecast_core.preparation.extract_historical_consumption', side_effect=RuntimeError('consumption broke')):
+            for _ in range(2):
+                worker = PreparationWorker(files, output); progress = []; finished = []
+                worker.progress.connect(progress.append); worker.finished.connect(lambda *args: finished.append(args))
+                worker.run()
+                self.assertIn('Extracting historical consumption', progress)
+                self.assertIn('consumption broke', finished[0][1])
+        paths = sorted((self.path / 'logs').glob('*.json'))
+        self.assertEqual(len(paths), 2)
+        self.assertTrue(any(path.stem.endswith('_2') for path in paths))
+        report = load_report(paths[0])
+        self.assertEqual(report['validation_counts']['validated_rows'], 1)
+        self.assertEqual(report['stages']['GPO processing and code validation']['status'], 'passed')
+        self.assertEqual(report['stages']['Historical consumption extraction'], {'status': 'failed', 'error': 'consumption broke'})
+        self.assertEqual(report['stages']['Workbook export']['status'], 'not reached')
+        self.assertEqual(report['inputs']['gpo'], str(self.gpo))
+        self.assertEqual(report['output'], output)
+
+    def test_worker_reports_log_write_failure_without_losing_export(self):
+        from desktop_app.ui.data_preparation import PreparationWorker
+        worker = PreparationWorker(([str(self.gsm)], str(self.master), str(self.gpo)), str(self.path / 'output.xlsx'))
+        warnings = []; results = []
+        worker.log_warning.connect(warnings.append); worker.finished.connect(lambda *args: results.append(args))
+        with patch('desktop_app.run_logs.save_report', side_effect=OSError('disk full')):
+            worker.run()
+        self.assertIn('disk full', warnings[0])
+        self.assertEqual(results[0][1], '')
+        self.assertTrue((self.path / 'output.xlsx').exists())
+
     def test_qt_worker_export_and_failure(self):
         app = QApplication.instance() or QApplication([])
+        log_patch = patch("desktop_app.run_logs.logs_directory", return_value=self.path / "logs")
+        log_patch.start(); self.addCleanup(log_patch.stop)
         page = DataPreparationPage()
         page.files = [[str(self.gsm)], [str(self.master)], [str(self.gpo)]]
         output = str(self.path / 'output.xlsx')
@@ -70,6 +107,14 @@ class PreparationTest(unittest.TestCase):
             time.sleep(.01)
         self.assertIsNone(page.thread)
         self.assertIn('Saved', page.status.text())
+        self.assertEqual(page.toast.title.text(), 'Preparation complete')
+        logs = list((self.path / 'logs').glob('*.json'))
+        self.assertEqual(len(logs), 1)
+        from desktop_app.run_logs import load_report
+        report = load_report(logs[0])
+        self.assertTrue(logs[0].name.startswith('data_prep_part1_'))
+        self.assertTrue(all(stage['status'] == 'passed' for stage in report['stages'].values()))
+        self.assertEqual(report['validation_counts']['validated_rows'], 1)
         self.assertEqual(pd.read_excel(output, sheet_name='monthly_consumption').iloc[0, -1], 7)
         page.files[0] = [str(self.path / 'missing.txt')]
         with patch('desktop_app.ui.data_preparation.QFileDialog.getSaveFileName', return_value=(output, '')):
@@ -80,5 +125,13 @@ class PreparationTest(unittest.TestCase):
             time.sleep(.01)
         self.assertIsNone(page.thread)
         self.assertIn('failed', page.status.text())
+        self.assertEqual(page.toast.title.text(), 'Preparation failed')
+        logs = list((self.path / 'logs').glob('*.json'))
+        self.assertEqual(len(logs), 2)
+        failure = next(load_report(path) for path in logs if load_report(path)['status'] == 'failed')
+        self.assertEqual(failure['stages']['GSM reading and processing']['status'], 'failed')
+        self.assertTrue(failure['stages']['GSM reading and processing']['error'])
+        self.assertEqual(failure['validation_counts']['total_rows'], 'unavailable')
+        self.assertEqual(failure['stages']['Workbook export']['status'], 'not reached')
         self.assertEqual(pd.read_excel(output, sheet_name='monthly_consumption').iloc[0, -1], 7)
         page.close()

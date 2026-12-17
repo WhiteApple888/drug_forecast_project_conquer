@@ -1,5 +1,6 @@
 """Window-modal run history and model/view report browser."""
 from pathlib import Path
+from datetime import datetime
 
 from shiboken6 import isValid
 
@@ -49,6 +50,29 @@ class ResultModel(QAbstractTableModel):
             return (row['status'].capitalize(), MODEL_LABELS.get(row['model'], row['model']), row['medication'], detail)[index.column()]
 
 
+class PreparationStageModel(QAbstractTableModel):
+    def __init__(self, stages, parent=None):
+        super().__init__(parent)
+        self.rows = [(name, outcome.get('status', 'not reached'), outcome.get('error', ''))
+                     for name, outcome in stages.items()]
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.rows)
+
+    def columnCount(self, parent=QModelIndex()):
+        return 3
+
+    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
+        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
+            return ('Status', 'Processing stage', 'Details')[section]
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if not index.isValid() or role not in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
+            return None
+        name, status, error = self.rows[index.row()]
+        return (status.capitalize(), name, error.splitlines()[0] if error else '—')[index.column()]
+
+
 class ResultFilter(QSortFilterProxyModel):
     def __init__(self, parent=None):
         super().__init__(parent); self.status = 'all'; self.model_id = ''; self.query = ''
@@ -77,12 +101,21 @@ class RunHistoryDialog(QDialog):
         close = QPushButton('Close'); close.clicked.connect(self.reject); header.addWidget(close); panel.addLayout(header)
         self.stack = QStackedWidget(); panel.addWidget(self.stack, 1)
         history = QWidget(); history_layout = QVBoxLayout(history)
-        self.location = label('', 'muted', True); self.location.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse); history_layout.addWidget(self.location)
-        self.history = QListWidget(); self.history.setObjectName('fittingList'); self.history.setAccessibleName('Saved runs'); history_layout.addWidget(self.history, 1)
+        history_layout.addWidget(label('Saved runs', 'sectionTitle'))
+        description = ('Select a run to review its validation results and processing stages.' if operation == 'data_preparation'
+                       else 'Select a run to review its results and details.')
+        history_layout.addWidget(label(description, 'muted', True))
+        self.location = label('', 'muted', True); self.location.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.history = QListWidget(); self.history.setObjectName('preparationHistory'); self.history.setAccessibleName('Saved runs')
+        self.history.setMaximumHeight(340); history_layout.addWidget(self.history)
         self.history.itemActivated.connect(self._open_item)
         self.history.itemDoubleClicked.connect(self._open_item)
         self.history_message = label('', 'muted', True); history_layout.addWidget(self.history_message)
-        open_button = QPushButton('Open report'); open_button.clicked.connect(lambda: self._open_item(self.history.currentItem())); history_layout.addWidget(open_button)
+        self.open_button = QPushButton('Open report'); self.open_button.setObjectName('primaryButton'); self.open_button.setEnabled(False)
+        self.open_button.clicked.connect(lambda: self._open_item(self.history.currentItem()))
+        self.history.currentItemChanged.connect(lambda current, previous: self.open_button.setEnabled(current is not None))
+        actions = QHBoxLayout(); actions.addStretch(); actions.addWidget(self.open_button); history_layout.addLayout(actions)
+        history_layout.addStretch(1); history_layout.addWidget(self.location)
         self.stack.addWidget(history)
         view = QWidget(); body = QVBoxLayout(view)
         self.subtitle = label('', 'muted', True); body.addWidget(self.subtitle)
@@ -102,6 +135,32 @@ class RunHistoryDialog(QDialog):
         self.details = QPlainTextEdit(); self.details.setReadOnly(True); self.details.setPlaceholderText('Select a row to see its complete details.'); self.details.setMaximumHeight(120); self.details.setAccessibleName('Selected result details'); body.addWidget(self.details)
         copy = QPushButton('Copy details'); copy.clicked.connect(lambda: QApplication.clipboard().setText(self.details.toPlainText())); body.addWidget(copy, 0, Qt.AlignmentFlag.AlignRight)
         self.stack.addWidget(view)
+        preparation_view = QWidget(); prep_body = QVBoxLayout(preparation_view)
+        self.preparation_subtitle = label('', 'muted', True); prep_body.addWidget(self.preparation_subtitle)
+        prep_counts = QHBoxLayout(); self.preparation_counts = {}
+        for key, caption in (('total_rows', 'GPO rows'), ('validated_rows', 'Validated'),
+                             ('update_master_needed', 'Drug master updates'), ('update_gpo_form_needed', 'GPO form updates')):
+            count_card = QFrame(); count_card.setObjectName('runCountCard')
+            count_layout = QVBoxLayout(count_card); count_layout.setContentsMargins(12, 8, 12, 8)
+            value = label('—', 'kpiValue'); self.preparation_counts[key] = value
+            count_layout.addWidget(value); count_layout.addWidget(label(caption, 'muted', True))
+            prep_counts.addWidget(count_card, 1)
+        prep_body.addLayout(prep_counts)
+        self.preparation_table = QTableView(); self.preparation_table.setAccessibleName('Preparation stages')
+        self.preparation_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.preparation_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.preparation_table.setWordWrap(False); self.preparation_table.verticalHeader().hide()
+        self.preparation_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.preparation_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.preparation_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
+        self.preparation_table.horizontalHeader().resizeSection(2, 260)
+        prep_body.addWidget(self.preparation_table, 1)
+        self.preparation_details = QPlainTextEdit(); self.preparation_details.setReadOnly(True)
+        self.preparation_details.setAccessibleName('Preparation run details')
+        self.preparation_details.setMaximumHeight(150); prep_body.addWidget(self.preparation_details)
+        prep_copy = QPushButton('Copy details'); prep_copy.clicked.connect(lambda: QApplication.clipboard().setText(self.preparation_details.toPlainText()))
+        prep_body.addWidget(prep_copy, 0, Qt.AlignmentFlag.AlignRight)
+        self.stack.addWidget(preparation_view)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setStyleSheet('QScrollArea { background: transparent; border: none; }')
         scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter)
@@ -126,7 +185,11 @@ class RunHistoryDialog(QDialog):
         return super().eventFilter(watched, event)
 
     def show_history(self):
-        self.title.setText(f'{self.operation.capitalize()} history'); self.back.hide(); self.stack.setCurrentIndex(0); self.history.clear()
+        titles = {'data_preparation': 'Data preparation history', 'tuning': 'Hyperparameters history', 'fitting': 'Model fitting history', 'forecasting': 'Forecasting history'}
+        self.title.setText(titles.get(self.operation, 'Run history')); self.back.hide(); self.stack.setCurrentIndex(0); self.history.clear()
+        if self.operation == 'data_preparation':
+            self._load_preparation_history()
+            return
         if self.operation == 'forecasting':
             self._load_forecast_history()
             return
@@ -138,19 +201,51 @@ class RunHistoryDialog(QDialog):
                 try:
                     report = load_report(path)
                     if report['operation'] != self.operation: raise ValueError('Operation does not match history')
-                    counts = report['counts']; models = report['models']
-                    scope = MODEL_LABELS.get(models[0], models[0]) if len(models) == 1 else 'Run All'
-                    text = f"{report['started_at']}  ·  {scope}  ·  {report['status'].capitalize()}  ·  {counts['succeeded']} succeeded / {counts['failed']} failed / {counts['unprocessed']} unprocessed"
+                    text = self._model_history_text(report)
                     date = report['started_at']
                 except ValueError:
                     text = f'{path.name}  ·  Cannot read log; open for details'
                     date = ''
                 entries.append((date, path.name, path, text))
             for _, _, path, text in sorted(entries, reverse=True):
-                item = QListWidgetItem(text); item.setData(Qt.ItemDataRole.UserRole, str(path)); self.history.addItem(item)
-            self.history_message.setText('Select a run and choose Open report.' if paths else 'No saved runs yet. Complete a run to see it here.')
+                item = QListWidgetItem(text); item.setData(Qt.ItemDataRole.UserRole, str(path)); item.setToolTip(str(path)); self.history.addItem(item)
+            self.history_message.setText(self._history_count(len(paths)))
         except OSError as exc:
             self.location.setText('Log location unavailable'); self.history_message.setText(f'Cannot list logs: {exc}. Check the folder permissions and try again.')
+        self.history.setFocus()
+
+    @staticmethod
+    def _history_count(count):
+        return f"{count} saved run" + ('' if count == 1 else 's') if count else 'No saved runs yet. Complete a run to see it here.'
+
+    @staticmethod
+    def _model_history_text(report):
+        counts = report['counts']; models = report['models']
+        scope = MODEL_LABELS.get(models[0], models[0]) if len(models) == 1 else 'Run All'
+        started = datetime.fromisoformat(report['started_at']).astimezone().strftime('%d %b %Y, %H:%M')
+        return (f"{started}  ·  {report['status'].capitalize()}\n{scope}  ·  "
+                f"{counts['succeeded']} succeeded  ·  {counts['failed']} failed  ·  {counts['unprocessed']} unprocessed")
+
+    def _load_preparation_history(self):
+        try:
+            directory = logs_directory(); self.location.setText(f'Logs: {directory}')
+            paths = sorted(directory.glob('data_prep_part1_*.json'), reverse=True) if directory.exists() else []
+            for path in paths:
+                try:
+                    report = load_report(path)
+                    started = datetime.fromisoformat(report['started_at']).astimezone()
+                    status = report['status'].capitalize()
+                    counts = report.get('validation_counts') or {}
+                    validated, total = counts.get('validated_rows'), counts.get('total_rows')
+                    summary = f'{validated} of {total} GPO rows validated' if isinstance(validated, int) and isinstance(total, int) else 'Validation counts unavailable'
+                    output = Path(report.get('output') or '').name
+                    text = f"{started.strftime('%d %b %Y, %H:%M')}  ·  {status}\n{summary}" + (f'  ·  {output}' if output else '')
+                except (ValueError, KeyError, AttributeError, TypeError):
+                    text = f'{path.name}  ·  Cannot read log; open for details'
+                item = QListWidgetItem(text); item.setData(Qt.ItemDataRole.UserRole, str(path)); item.setToolTip(str(path)); self.history.addItem(item)
+            self.history_message.setText(f'{len(paths)} saved run' + ('' if len(paths) == 1 else 's') if paths else 'No saved runs yet. Complete a preparation to see it here.')
+        except OSError as exc:
+            self.history_message.setText(f'Cannot list logs: {exc}')
         self.history.setFocus()
 
     def _run_history_task(self, work, callback):
@@ -171,9 +266,7 @@ class RunHistoryDialog(QDialog):
                 try:
                     report = load_report(path)
                     if report['operation'] != 'forecasting': raise ValueError('Operation does not match history')
-                    counts = report['counts']; models = report['models']
-                    scope = MODEL_LABELS.get(models[0], models[0]) if len(models) == 1 else 'Run All'
-                    text = f"{report['started_at']}  ·  {scope}  ·  {report['status'].capitalize()}  ·  {counts['succeeded']} succeeded / {counts['failed']} failed / {counts['unprocessed']} unprocessed"
+                    text = self._model_history_text(report)
                     date = report['started_at']
                 except ValueError:
                     text = f'{path.name}  ·  Cannot read log; open for details'; date = ''
@@ -185,12 +278,21 @@ class RunHistoryDialog(QDialog):
                 self.location.setText('Log location unavailable'); self.history_message.setText(f'Cannot list logs: {error}. Check the folder permissions and try again.'); return
             directory, entries = result; self.location.setText(f'Logs: {directory}')
             for _, _, path, text in entries:
-                item = QListWidgetItem(text); item.setData(Qt.ItemDataRole.UserRole, path); self.history.addItem(item)
-            self.history_message.setText('Select a run and choose Open report.' if entries else 'No saved runs yet. Complete a run to see it here.')
+                item = QListWidgetItem(text); item.setData(Qt.ItemDataRole.UserRole, path); item.setToolTip(path); self.history.addItem(item)
+            self.history_message.setText(self._history_count(len(entries)))
         self._run_history_task(load, loaded); self.history.setFocus()
 
     def _open_item(self, item):
         if item is None: return
+        if self.operation == 'data_preparation':
+            try:
+                report = load_report(item.data(Qt.ItemDataRole.UserRole))
+                if report.get('operation') != 'data_preparation':
+                    raise ValueError('Operation does not match history')
+                self.show_preparation_report(report)
+            except (ValueError, TypeError, AttributeError) as exc:
+                self.history_message.setText(str(exc))
+            return
         if self.operation == 'forecasting':
             path = item.data(Qt.ItemDataRole.UserRole); self._history_generation += 1; generation = self._history_generation
             def opened(report, error):
@@ -201,6 +303,45 @@ class RunHistoryDialog(QDialog):
             return
         try: self.show_report(load_report(item.data(Qt.ItemDataRole.UserRole)))
         except ValueError as exc: self.history_message.setText(f'{exc}. Check the file and its permissions; the log was not changed.')
+
+    def show_preparation_report(self, report):
+        self.title.setText('Preparation summary'); self.back.show(); self.stack.setCurrentIndex(2)
+        self.preparation_subtitle.setText(f"Preparation {report.get('status', 'unknown')}" +
+                                          (f" · {report['error']}" if report.get('error') else ''))
+        counts = report.get('validation_counts') or {}
+        for key, value in self.preparation_counts.items():
+            count = counts.get(key)
+            value.setText('—' if count is None or count == 'unavailable' else str(count))
+            value.setToolTip('Unavailable' if count is None or count == 'unavailable' else '')
+        inputs = report.get('inputs') or {}
+        gsm = inputs.get('gsm') or []
+        self.preparation_metadata = (f"Started: {report.get('started_at', 'Unavailable')}\n"
+            f"Finished: {report.get('finished_at', 'Unavailable')}\n"
+            f"GSM: {', '.join(gsm) if gsm else 'Unavailable'}\n"
+            f"Drug master: {inputs.get('drug_master') or 'Unavailable'}\n"
+            f"GPO: {inputs.get('gpo') or 'Unavailable'}\n"
+            f"Output: {report.get('output') or 'Unavailable'}")
+        self.preparation_source = PreparationStageModel(report.get('stages') or {}, self)
+        self.preparation_table.setModel(self.preparation_source)
+        header = self.preparation_table.horizontalHeader()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
+        header.resizeSection(2, 260)
+        self.preparation_table.selectionModel().currentRowChanged.connect(self._preparation_row_changed)
+        if self.preparation_source.rowCount():
+            self.preparation_table.selectRow(0)
+        else:
+            self.preparation_details.setPlainText(self.preparation_metadata)
+        self.preparation_table.setFocus()
+
+    def _preparation_row_changed(self, current, previous):
+        if not current.isValid():
+            self.preparation_details.setPlainText(self.preparation_metadata); return
+        name, status, error = self.preparation_source.rows[current.row()]
+        detail = f"{status.capitalize()} · {name}" + (f"\n{error}" if error else '')
+        self.preparation_details.setPlainText(f'{detail}\n\n{self.preparation_metadata}')
 
     def show_report(self, report):
         self.title.setText('Run All summary' if len(report['models']) != 1 else 'Run summary'); self.back.show(); self.stack.setCurrentIndex(1)

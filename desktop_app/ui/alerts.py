@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QComboBox, QDialog
     QCheckBox, QFileDialog, QFrame, QGridLayout, QHeaderView, QHBoxLayout, QLineEdit, QListView, QPushButton, QScrollArea, QLayout,
     QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget, QSizePolicy, QMessageBox)
 
-from ..alerts import best_model, calculate, demand_state, sample_medications, valid, valid_consumption, months_for
+from ..alerts import best_model, calculate, calculate_period, demand_state, sample_medications, valid, valid_consumption, months_for
 from ..alert_config import make_config, read_config, validate_config
 from ..alert_inputs import load_contract, load_consumption, build_medications
 from ..widgets.chart import ForecastChart, HISTORY_COLOR, FORECAST_COLOR, _smooth
@@ -72,13 +72,13 @@ def discrepancy(result):
 
 
 class AlertsModel(QAbstractTableModel):
-    HEADERS = ('Medication Name', 'Contract Qty', 'Annual Forecast',
+    HEADERS = ('Medication Name', 'Contract Qty', 'Forecast Total',
                'Recorded Consumption', 'Forecast Remaining', 'Discrepancy', 'State')
     HEADER_HELP = (
         'Medication name from the forecast or consumption key.',
         'Contract quantity. Unavailable while contract quantities are not mapped.',
-        'Forecast total for January through December of the selected year; unavailable if any forecast month is missing.',
-        'Sum of available consumption months in the selected year, including negative values. Missing months are excluded.',
+        'Forecast total over the full forecast period; unavailable if any month is missing.',
+        'Sum of available consumption within the forecast period. Missing months are excluded.',
         'Annual forecast minus recorded consumption. This is not remaining contract quantity.',
         'Consumption minus forecast for matching months only, expressed in units and as a percentage of the matched forecast.',
         'Demand state using the selected symmetric threshold: High Demand, Low Demand, Normal, or Unavailable.',
@@ -126,10 +126,10 @@ class AlertsModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.ToolTipRole:
             if col == 5:
                 difference = result['difference']
-                return f'{difference:+,.2f} units' if difference is not None else 'Unavailable'
+                return (f'{difference:+,.2f} units · Compared: ' + ', '.join(f'{MONTHS[result["months"][i][1]]} {result["months"][i][0]}' for i in result['matched'])) if difference is not None else 'Unavailable · No matched months'
             details = (f'{medication.name} · {medication.code}\n' + result.get('model_description', 'Model unavailable') +
-                    f'\nActual months: {coverage(result["available"])}'
-                    f'\nCompared months: {coverage(result["matched"])}\nThreshold: {result["threshold"]:g}%')
+                    f'\nActual months: {', '.join(f'{MONTHS[result["months"][i][1]]} {result["months"][i][0]}' for i in result['available']) or 'None'}'
+                    f'\nCompared months: {', '.join(f'{MONTHS[result["months"][i][1]]} {result["months"][i][0]}' for i in result['matched']) or 'None'}\nThreshold: {result["threshold"]:g}%')
             return details
         if role == Qt.ItemDataRole.TextAlignmentRole and 1 <= col <= 4:
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -264,53 +264,36 @@ class AlertChart(QWidget):
         self.dark = dark
         bg, text = ('#1b1b1b', '#a5b7b1') if dark else ('#ffffff', '#667587')
         self.figure.clear(); self.figure.set_facecolor(bg); ax = self.figure.add_subplot(111); ax.set_facecolor(bg)
-        year = year or 0
-        history = months_for(medication.history, year - 1) if year else (None,) * 12
-        series = (history, result['forecast'], result['actual'])
+        months = result.get('display_months', [])
+        history = result.get('display_history', ())
+        forecast = result.get('display_forecast', ())
+        actual = result.get('display_actual', ())
+        series = (history, forecast, actual)
         self.points = []; self._hover_index = None
         finite_values = [v for values in series for v in values if valid_consumption(v)]
         low, high = (min(finite_values), max(finite_values)) if finite_values else (0, 1)
         spread = max(high - low, abs(high) * .08, 1); baseline = low - spread * .22 if low < 0 else max(0, low - spread * .22)
-        # Separate runs prevent interpolating across missing observations.
-        def draw(values, offset, color, name, smooth=True):
-            xs = [offset + i for i, value in enumerate(values) if valid_consumption(value)]
-            ys = [values[i - offset] for i in xs]
-            self.points.extend((x, y, name, color, year - 1 if offset == 0 else year) for x, y in zip(xs, ys))
+        for values, color, name in ((history, HISTORY_COLOR, 'Historical consumption'), (forecast, FORECAST_COLOR, 'Forecast'), (actual, '#d2a000', 'Actual consumption')):
             ax.plot([], [], color=color, marker='o', markersize=3, linewidth=2, label=name)
-            if not xs: return
-            runs = []; run = []
-            for x, y in zip(xs, ys):
-                if run and x != run[-1][0] + 1: runs.append(run); run = []
-                run.append((x, y))
-            if run: runs.append(run)
-            for run in runs:
-                rx, ry = zip(*run)
-                if smooth and len(run) > 1:
-                    curve_x, curve_y = _smooth(ry, rx[0])
-                    ForecastChart._gradient(ax, curve_x, curve_y, baseline, color)
-                    ax.plot(curve_x, curve_y, color=color, linewidth=2, zorder=3)
+            run = []
+            for i in range(len(months) + 1):
+                value = values[i] if i < len(months) else None
+                if valid_consumption(value):
+                    run.append((i, value)); self.points.append((i, value, name, color, months[i][0]))
                 else:
-                    if len(run) > 1: ForecastChart._gradient(ax, rx, ry, baseline, color)
-                    ax.plot(rx, ry, color=color, linewidth=2, zorder=3)
-                ax.scatter(rx, ry, color=color, s=14, zorder=4)
-        draw(history, 0, HISTORY_COLOR, 'Historical consumption')
-        draw(result['forecast'], 12, FORECAST_COLOR, 'Forecast')
-        draw(result['actual'], 12, '#d2a000', 'Actual consumption', False)
-        if valid_consumption(history[11]) and valid_consumption(result['actual'][0]):
-            # Split the connecting segment between the series colors; no extra observation is added.
-            midpoint = (history[11] + result['actual'][0]) / 2
-            ax.plot([11, 11.5], [history[11], midpoint], color=HISTORY_COLOR, linewidth=2, zorder=3)
-            ax.plot([11.5, 12], [midpoint, result['actual'][0]], color='#d2a000', linewidth=2, zorder=3)
-        ax.set_xlim(-.5, 23.5); ax.set_ylim(baseline, high + spread * .22)
-        ticks = (0, 6, 12, 18)
-        ax.set_xticks(ticks, [f'{MONTHS[i % 12]} {str(year - 1 if i < 12 else year)[-2:]}' for i in ticks])
+                    if run:
+                        xs, ys = zip(*run); ax.plot(xs, ys, color=color, linewidth=2); ax.scatter(xs, ys, color=color, s=14); run = []
+        ax.set_xlim(-.5, max(.5, len(months)-.5)); ax.set_ylim(baseline, high + spread * .22)
+        ticks = list(range(0, len(months), max(1, (len(months) + 5) // 6)))
+        ax.set_xticks(ticks, [f'{MONTHS[months[i][1]]} {months[i][0]}' for i in ticks], rotation=0)
         ax.tick_params(colors=text, labelsize=8, length=0, pad=8)
         ax.yaxis.set_major_locator(MaxNLocator(nbins=3)); ax.grid(False)
         for spine in ax.spines.values(): spine.set_visible(False)
-        legend = ax.legend(frameon=False, loc='lower left', bbox_to_anchor=(0, 1.01), fontsize=7, ncol=2, columnspacing=1, handlelength=1.5)
+        legend = ax.legend(frameon=False, loc='lower left', bbox_to_anchor=(0, 1.01), fontsize=7, ncol=2)
         for item in legend.get_texts(): item.set_color(text)
-        description = f'{medication.name}, historical consumption {year - 1}, forecast and actual consumption {year}, units. ' + '; '.join(
-            f'{MONTHS[i]} {year - 1} historical {qty(history[i])}; {MONTHS[i]} {year} forecast {qty(result["forecast"][i])}, actual {qty(result["actual"][i])}' for i in range(12))
+        if not finite_values: ax.text(.5, .5, 'No data in selected range', transform=ax.transAxes, ha='center', color=text)
+        description = '; '.join(f'{MONTHS[m]} {y}: historical {qty(history[i])}, forecast {qty(forecast[i])}, actual {qty(actual[i])}' for i, (y, m) in enumerate(months))
+        self.display_months = months
         self.ax = ax
         self._guide = ax.axvline(0, color='#52605e' if dark else '#d2dada', linewidth=.9, visible=False, zorder=5)
         self._highlight, = ax.plot([], [], marker='o', markersize=6, markeredgecolor=bg, markeredgewidth=1.5, linestyle='none', visible=False, zorder=6)
@@ -342,7 +325,7 @@ class AlertChart(QWidget):
             'Actual consumption': ('#805d00', '#f5d15a'),
         }
         self._annotation.set_color(colors[name][1 if self.dark else 0])
-        self._annotation.set_text(f'{MONTHS[x % 12]} {year}\n{name}: {y:,.2f} units'); self._annotation.set_visible(True)
+        self._annotation.set_text(f'{MONTHS[self.display_months[x][1]]} {year}\n{name}: {y:,.2f} units'); self._annotation.set_visible(True)
         self.canvas.draw_idle()
 
     def _clear_hover(self, event=None):
@@ -370,6 +353,9 @@ class AlertPanel(QFrame):
         for item in page.medications: self.picker.addItem(item.name if item.name == item.code else f'{item.name} · {item.code}', item.code)
         self.picker.setCurrentIndex(self.picker.findData(medication.code)); self.picker.setVisible(comparison); box.addWidget(self.picker)
         self.model = QComboBox(); self.model.setAccessibleName('Forecast model for medication'); box.addWidget(self.model)
+        ranges = QHBoxLayout(); ranges.addWidget(label('From', 'muted')); self.range_from = QComboBox(); self.range_from.setAccessibleName('From month'); ranges.addWidget(self.range_from); ranges.addWidget(label('To', 'muted')); self.range_to = QComboBox(); self.range_to.setAccessibleName('To month'); ranges.addWidget(self.range_to); self.range_reset = QPushButton('Reset range'); ranges.addWidget(self.range_reset); ranges.addStretch(); box.addLayout(ranges)
+        self.range_message = label('', 'muted', True); box.addWidget(self.range_message)
+        self.range_from.currentIndexChanged.connect(self.refresh_chart); self.range_to.currentIndexChanged.connect(self.refresh_chart); self.range_reset.clicked.connect(self.reset_range)
         self.status = label('', 'muted', True); self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred); box.addWidget(self.status)
         self.result = QWidget(); self.result.setObjectName('panelResult'); result_layout = QHBoxLayout(self.result)
         result_layout.setContentsMargins(0, 0, 0, 0); result_layout.setSpacing(12)
@@ -411,6 +397,8 @@ class AlertPanel(QFrame):
     def select_medication(self, *_):
         medication = self.page.by_code.get(self.picker.currentData())
         if medication is None: return
+        if getattr(self, 'medication', None) != medication:
+            self.range_from.clear(); self.range_to.clear()
         self.medication = medication
         self.model.blockSignals(True); self.model.clear()
         self.model.addItem('Default', '')
@@ -427,24 +415,58 @@ class AlertPanel(QFrame):
         if name is not None: self.model_selected.emit(self.medication.code, name)
         self.refresh()
 
+    def reset_range(self):
+        if self.range_from.count():
+            self.range_from.blockSignals(True); self.range_to.blockSignals(True)
+            self.range_from.setCurrentIndex(0); self.range_to.setCurrentIndex(self.range_to.count()-1)
+            self.range_from.blockSignals(False); self.range_to.blockSignals(False); self.refresh_chart()
+
+    def refresh_chart(self, *_):
+        if not hasattr(self, '_result'): return
+        start, end = self.range_from.currentData(), self.range_to.currentData()
+        if start is None or end is None:
+            self.range_message.setText('No dates available for this medication.')
+            self.chart.set_data(self.medication, None, dict(self._result, display_months=[], display_history=(), display_actual=(), display_forecast=()), self.dark); return
+        if start > end:
+            self.range_message.setText('From must be earlier than or equal to To.'); return
+        self.range_message.setText(f'Showing {self.range_from.currentText()} – {self.range_to.currentText()}')
+        months = [(n//12, n%12) for n in range(start, end+1)]
+        model = self.page.selected_model(self.medication)
+        forecast_months = set(self._result['months'])
+        history = tuple(months_for(self.medication.history, y)[m] if (y,m) not in forecast_months else None for y,m in months)
+        actual = tuple(months_for(self.medication.actuals, y)[m] if (y,m) in forecast_months else None for y,m in months)
+        forecast = tuple(months_for(model.years, y)[m] if model else None for y,m in months)
+        data = dict(self._result, display_months=months, display_history=history, display_actual=actual, display_forecast=forecast)
+        self.chart.set_data(self.medication, None, data, self.dark)
+
     def refresh(self):
         model = self.page.selected_model(self.medication)
-        result = self.page.result_for(self.medication, model)
-        year = self.page.year.currentData()
-        history = months_for(self.medication.history, year - 1) if year else (None,) * 12
-        self.status.setText(self.page.model_description(self.medication) + '\n' + f'Historical: {period(history, year - 1 if year else None, valid_consumption)}'
-                            f' · Actual: {period(result["actual"], year, valid_consumption)}'
-                            f' · Forecast: {period(result["forecast"], year, valid)}'
-                            f' · Threshold: ±{result["threshold"]:g}% · {result["state"]}')
+        result = self.page.result_for(self.medication, model); self._result = result
+        matched = ', '.join(f'{MONTHS[result["months"][i][1]]} {result["months"][i][0]}' for i in result['matched']) or 'None'
+        self.status.setText(self.page.model_description(self.medication) + f'\nCompared months: {matched} · Threshold: ±{result["threshold"]:g}% · {result["state"]}')
         self.total.setText(qty(result['annual']) if result['annual'] is not None else '—')
-        self.total.setToolTip('Full-year forecast unavailable' if result['annual'] is None else 'Full-year forecast quantity')
-        self.total_period.setText(f"units · {self.page.year.currentData() or '—'}")
-        self.chart.set_data(self.medication, self.page.year.currentData(), result, self.dark)
+        self.total.setToolTip('Forecast total unavailable when months are missing')
+        dates = result['months']
+        self.total_period.setText(f'{MONTHS[dates[0][1]]} {dates[0][0]} – {MONTHS[dates[-1][1]]} {dates[-1][0]}' if dates else 'Unavailable')
+        all_dates = dates + [(y, i) for y in self.medication.history for i, v in enumerate(months_for(self.medication.history, y)) if valid_consumption(v)]
+        old = (self.range_from.currentData(), self.range_to.currentData())
+        for combo in (self.range_from, self.range_to):
+            combo.blockSignals(True); combo.clear()
+            if all_dates:
+                first = min(y*12+i for y,i in all_dates); last = max(y*12+i for y,i in all_dates)
+                for n in range(first, last+1): combo.addItem(f'{MONTHS[n%12]} {n//12}', n)
+            combo.blockSignals(False)
+        if old[0] is not None and self.range_from.findData(old[0]) >= 0 and self.range_to.findData(old[1]) >= 0:
+            self.range_from.blockSignals(True); self.range_to.blockSignals(True); self.range_from.setCurrentIndex(self.range_from.findData(old[0])); self.range_to.setCurrentIndex(self.range_to.findData(old[1])); self.range_from.blockSignals(False); self.range_to.blockSignals(False); self.refresh_chart()
+        else:
+            self.reset_range()
+            if not all_dates: self.refresh_chart()
+        while len(self.month_labels) < len(dates):
+            field = label('', 'muted'); i = len(self.month_labels); self.month_labels.append(field); self.month_grid.addWidget(field, i // 6, i % 6)
         for i, field in enumerate(self.month_labels):
-            value = result['monthly'][i]
-            field.setText(f'{MONTHS[i]}  {value:+.1f}%' if value is not None else f'{MONTHS[i]}  —')
-            field.setToolTip('Percentage unavailable: actual or forecast missing, or forecast is zero' if value is None else 'Actual compared with forecast')
-            field.setAccessibleDescription(field.toolTip())
+            if i < len(dates):
+                y, m = dates[i]; value = result['monthly'][i]; field.setText(f'{MONTHS[m]} {y}  {value:+.1f}%' if value is not None else f'{MONTHS[m]} {y}  —')
+            else: field.setText('')
 
 
 class AlertsOverlay(QDialog):
@@ -460,7 +482,7 @@ class AlertsOverlay(QDialog):
         heading = QHBoxLayout(); heading.addWidget(label('Compare forecasts' if comparison else 'Forecast detail', 'pageTitle'), 1)
         self.maximize_button = QPushButton(); self.maximize_button.setObjectName('comparisonMaximize'); self.maximize_button.clicked.connect(self.toggle_maximize); self.set_maximized(False); heading.addWidget(self.maximize_button)
         close = QPushButton('Close'); close.setObjectName('comparisonClose'); close.clicked.connect(self.reject); heading.addWidget(close); box.addLayout(heading)
-        box.addWidget(label(f'{page.year.currentData()} · Monthly percentages compare matching months only; gaps indicate unavailable data.', 'muted', True))
+        box.addWidget(label('Monthly percentages compare matching months only; gaps indicate unavailable data.', 'muted', True))
         self.scroll = QScrollArea(); self.scroll.setWidgetResizable(True)
         content = QWidget(); self.grid = QGridLayout(content); self.grid.setContentsMargins(0,0,0,0); self.grid.setSpacing(12)
         self.grid.setColumnStretch(0, 1); self.grid.setColumnStretch(1, 1); self.scroll.setWidget(content); box.addWidget(self.scroll, 1)
@@ -557,6 +579,9 @@ class FileSelectionOverlay(QDialog):
             button = QPushButton('Choose replacement…'); button.setAccessibleName(f'Replace {title} file')
             button.clicked.connect(lambda checked=False, k=kind: page.choose_file(k, self)); self.buttons.append(button)
             content.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft); box.addWidget(card_frame)
+        ranges = QHBoxLayout(); ranges.addWidget(label('From', 'muted')); self.range_from = QComboBox(); self.range_from.setAccessibleName('From month'); ranges.addWidget(self.range_from); ranges.addWidget(label('To', 'muted')); self.range_to = QComboBox(); self.range_to.setAccessibleName('To month'); ranges.addWidget(self.range_to); self.range_reset = QPushButton('Reset range'); ranges.addWidget(self.range_reset); ranges.addStretch(); box.addLayout(ranges)
+        self.range_message = label('', 'muted', True); box.addWidget(self.range_message)
+        self.range_from.currentIndexChanged.connect(self.refresh_chart); self.range_to.currentIndexChanged.connect(self.refresh_chart); self.range_reset.clicked.connect(self.reset_range)
         self.status = label('', 'muted', True); box.addWidget(self.status)
         outer.addWidget(surface, 0, Qt.AlignmentFlag.AlignCenter); self.update_files()
 
@@ -740,11 +765,11 @@ class AlertsPage(QWidget):
         self.controls_widget = QWidget(); self.controls_widget.setLayout(controls)
         filters = QHBoxLayout(); filters.setContentsMargins(0, 0, 0, 0); filters.setSpacing(8)
         self.search = QLineEdit(); self.search.setObjectName('warehouseSearch'); self.search.setPlaceholderText('Search item code or medication…'); self.search.setAccessibleName('Search alerts'); self.search.setMaximumWidth(340); filters.addWidget(self.search, 1)
-        filters.addWidget(label('Year', 'muted'))
+
         self.year = QComboBox(); self.year.setAccessibleName('Reporting year')
         years = sorted({y for m in self.medications for y in m.actuals} | {y for m in self.medications for model in m.models for y in model.years})
         for year in years: self.year.addItem(str(year), year)
-        filters.addWidget(self.year)
+        self.year.hide()
         self.scope = QComboBox(); self.scope.setAccessibleName('Medication state filter')
         for state in ('All', 'High Demand', 'Low Demand', 'Normal'): self.scope.addItem(state, state)
         filters.addWidget(self.scope)
@@ -902,7 +927,7 @@ class AlertsPage(QWidget):
         return 'Default recommendation unavailable: validation scores, periods or horizons cannot be compared. Choose an available model.'
 
     def result_for(self, medication, model):
-        result = calculate(medication, model, self.year.currentData())
+        result = calculate_period(medication, model)
         result['model_description'] = self.model_description(medication)
         result['threshold'] = self.thresholds.get(medication.code, self.default_threshold)
         result['state'] = demand_state(result, result['threshold'])
@@ -946,9 +971,6 @@ class AlertsPage(QWidget):
                 result = self.result_for(medication, model)
                 if self.scope.currentData() == 'All' or result['state'] == self.scope.currentData(): rows.append((medication, model, result))
             self.model.set_rows(rows)
-            coverages = {tuple(calculate(m, self.selected_model(m), year)['available']) for m, _, _ in rows}
-            actual_period = coverage(next(iter(coverages))) if len(coverages) == 1 else 'Varies by medication; see row details'
-            self.year.setToolTip(f'{year or "No reporting year"} · Actual months: {actual_period} · Default threshold: {self.default_threshold:g}%; medication overrides apply. Balance uses the full-year forecast minus recorded actuals. Discrepancy compares matching months.')
             self.update_message()
         except Exception as exc:
             self.model.set_rows([]); self.message.setText(f'Unable to load alerts: {exc}'); self.message.show()

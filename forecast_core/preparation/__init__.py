@@ -15,7 +15,7 @@ from .consumption import extract_historical_consumption
 
 
 def prepare_data(gsm_files, drug_master_file, gpo_file, *, start_date=None,
-                 end_date=None, progress=None):
+                 end_date=None, progress=None, validation_complete=None):
     """Return processed inputs, validation and consumption tables.
 
     Input files must be readable and contain the columns expected by the legacy
@@ -48,6 +48,8 @@ def prepare_data(gsm_files, drug_master_file, gpo_file, *, start_date=None,
     if gpo.empty:
         raise ValueError('No valid GPO rows found.')
     validation = validate_drug_codes(gpo, master)
+    if validation_complete:
+        validation_complete(validation['summary'])
     validated = create_output_dataframe(gpo, validation)
     master = master.copy()
     create_drug_master_columns(master)

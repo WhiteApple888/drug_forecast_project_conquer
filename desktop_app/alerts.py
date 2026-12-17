@@ -98,3 +98,24 @@ def sample_medications():
                           round(sum(forecast) * 1.1) if forecast else None,
                           {2026: actual}, models, {2025: drug.history}))
     return tuple(medications)
+
+
+def calculate_period(medication, model):
+    """Calculate across the complete forecast span, retaining missing months."""
+    dates = sorted((y, i) for y in (model.years if model else {})
+                   for i, v in enumerate(months_for(model.years, y)) if valid(v))
+    if dates:
+        start, end = dates[0], dates[-1]
+        months = [(n // 12, n % 12) for n in range(start[0] * 12 + start[1], end[0] * 12 + end[1] + 1)]
+    else:
+        months = []
+    forecast = tuple(months_for(model.years, y)[i] for y, i in months) if model else ()
+    actual = tuple(months_for(medication.actuals, y)[i] for y, i in months)
+    available = [i for i, v in enumerate(actual) if valid_consumption(v)]
+    matched = [i for i in available if valid(forecast[i])]
+    annual = sum(forecast) if forecast and all(valid(v) for v in forecast) else None
+    consumed = sum(actual[i] for i in available) if available else None
+    difference = sum(actual[i] - forecast[i] for i in matched) if matched else None
+    baseline = sum(forecast[i] for i in matched)
+    monthly = tuple((a-f)/f*100 if valid_consumption(a) and valid(f) and f > 0 else None for a, f in zip(actual, forecast))
+    return dict(months=months, forecast=forecast, actual=actual, available=available, matched=matched, annual=annual, consumed=consumed, balance=annual-consumed if annual is not None and consumed is not None else None, difference=difference, percentage=difference/baseline*100 if difference is not None and baseline > 0 else None, monthly=monthly)

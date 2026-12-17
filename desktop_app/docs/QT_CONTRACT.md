@@ -42,7 +42,7 @@ The Alerts table tracks pointer hover by row and paints a neutral full-row highl
 
 Alert detail charts use the comparison panels' compact chart layout, navigation toolbar and adjacent forecast-period total. The total reflects the selected model's full reporting year and is unavailable for incomplete forecasts. Historical and actual series, monthly discrepancies and chart hover labels remain specific to Alerts. Both comparison and alert detail surfaces place their Close action in the top-right header.
 
-Data Preparation uses a background QObject worker to run the Qt-independent preparation module and export the resulting workbook. The page shows progress and errors; the main window stays open until processing finishes.
+Data Preparation uses a background QObject worker to run the Qt-independent preparation module and export the resulting workbook. The three file-selection steps reveal the export action when all inputs are selected. A toast shows progress and errors; per-run logs record each processing stage and validation counts, and the main window stays open until processing finishes.
 
 
 ## Local weighted forecasting
@@ -163,3 +163,5 @@ consumption, not remaining contract quantity.
 Alerts configuration is owned by `AlertsPage` and stored as one versioned Qt setting, retaining the previous threshold settings on first use. A medication's explicit model identifier is shared by the table and all detail panels. Default model selection requires valid RMSE values with matching validation periods and forecast horizons; if no recommendation can be established, the forecast is unavailable until a model is selected. An unavailable saved model remains configured and falls back to the default recommendation when one exists. The Thresholds dialog previews and confirms a complete configuration replacement; exported files use medication and model identifiers. The page records the last imported file and time, and reports persistence errors. Configuration files are local; there is no synchronization. Configuration files are small local JSON files read and written by the dialog; consumption and contract files continue to load in the existing thread-pool workers.
 
 Forecasting chooses the lowest validation RMSE on first display of a medication's loaded results when the scored models have matching validation dates and forecast horizons. The user may switch models; the model card shows the selected RMSE and labels it lowest or not lowest with green or red text. When scores cannot be compared, the card reports that state without a ranking color.
+
+Alerts calculations span each selected model’s complete forecast period and compare only matching actual and forecast months. Each detail panel owns its From and To range, defaulting to available history and the full forecast; changing it redraws only that chart. Missing months remain gaps. Invalid ranges display a message, and Reset range restores the default.
