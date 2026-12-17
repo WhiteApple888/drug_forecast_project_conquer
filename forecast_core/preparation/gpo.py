@@ -211,23 +211,11 @@ def create_combined_dataframe(df_gpo, df_drug_master, results):
                     break
         drug_master_data = {'Item_Code_Key': '', 'Old_Code': '', 'New_Code': '', 'drug_master_key': '', 'Item_Code_Combined': ''}
         if final_code and validation_status == 'VALIDATED':
-            codes_to_check = [c.strip() for c in final_code.split('; ')] if '; ' in final_code else [final_code.strip()]
-            matching_rows = []
-            for code in codes_to_check:
-                matching = df_drug_master[df_drug_master['ITEM_CODE'].astype(str) == code]
-                if not matching.empty:
-                    matching_rows.extend(matching.to_dict('records'))
-            if matching_rows:
-                if len(matching_rows) == 1:
-                    m = matching_rows[0]
-                    drug_master_data = {'Item_Code_Key': str(m.get('ITEM_CODE', '')), 'Old_Code': str(m.get('Old_Code', '')), 'New_Code': str(m.get('New_Code', '')), 'drug_master_key': str(m.get('drug_master_key', '')), 'Item_Code_Combined': str(m.get('Item_Code_Combined', ''))}
-                else:
-                    item_codes = [str(r.get('ITEM_CODE', '')) for r in matching_rows]
-                    old_codes = [str(r.get('Old_Code', '')) for r in matching_rows if r.get('Old_Code')]
-                    new_codes = [str(r.get('New_Code', '')) for r in matching_rows if r.get('New_Code')]
-                    dm_keys = [str(r.get('drug_master_key', '')) for r in matching_rows if r.get('drug_master_key')]
-                    ic_combined = [str(r.get('Item_Code_Combined', '')) for r in matching_rows if r.get('Item_Code_Combined')]
-                    drug_master_data = {'Item_Code_Key': ';'.join(item_codes), 'Old_Code': ';'.join(old_codes) if old_codes else '', 'New_Code': ';'.join(new_codes) if new_codes else '', 'drug_master_key': ';'.join(dm_keys) if dm_keys else '', 'Item_Code_Combined': ';'.join(ic_combined) if ic_combined else ''}
+            codes_to_check = {c.strip() for c in str(final_code).split(';') if c.strip()}
+            matching = df_drug_master[df_drug_master['ITEM_CODE'].astype(str).str.strip().isin(codes_to_check)]
+            if not matching.empty:
+                m = matching.iloc[0]
+                drug_master_data = {'Item_Code_Key': str(m.get('ITEM_CODE', '')), 'Old_Code': str(m.get('Old_Code', '')), 'New_Code': str(m.get('New_Code', '')), 'drug_master_key': str(m.get('drug_master_key', '')), 'Item_Code_Combined': str(m.get('Item_Code_Combined', '')), 'master_source_row': int(df_drug_master.index.get_loc(matching.index[0])) + 2}
         combined_row = {**gpo_data, **drug_master_data, 'Validation_Status': validation_status}
         combined_data.append(combined_row)
     return pd.DataFrame(combined_data)

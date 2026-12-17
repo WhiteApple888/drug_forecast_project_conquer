@@ -48,7 +48,7 @@ class ModelSettingsDialog(QDialog):
         controls = QVBoxLayout(content); controls.setContentsMargins(0, 0, 4, 0); controls.setSpacing(12)
         self.fields = {}
         if tuning:
-            controls.addWidget(label('Tuning uses consecutive windows starting with the earliest available observation. Fitting months are configured separately.', 'muted', True))
+            controls.addWidget(label('Tuning uses consecutive windows starting with the earliest available observation. Fitting months are configured separately. Check that the tuning windows do not include the period you intend to forecast.', 'muted', True))
             if model_id in ('random_forest', 'xgboost', 'lightgbm'):
                 controls.addWidget(label('Chronological cross-validation scores select tree parameters; the following validation window is evaluated separately using recursive forecasts.', 'muted', True))
             else:
@@ -67,7 +67,7 @@ class ModelSettingsDialog(QDialog):
             controls.addWidget(label('Numeric ranges are inclusive [minimum, maximum]. Other lists are the values to try, for example [0.1, 0.2]. Use null for no trend, seasonality, or depth; use true/false for damping and bootstrap.', 'muted', True))
         else:
             config = store.load_fitting(model_id)
-            controls.addWidget(label('Choose the months to use for fitting.', 'muted', True))
+            controls.addWidget(label('Choose the months to use for fitting. All available months can include contract-period observations; select a custom range if forecasting an earlier period.', 'muted', True))
             self.all_months = QRadioButton('All available months')
             self.custom = QRadioButton('Custom range')
             controls.addWidget(self.all_months); controls.addWidget(self.custom)

@@ -165,3 +165,7 @@ Alerts configuration is owned by `AlertsPage` and stored as one versioned Qt set
 Forecasting chooses the lowest validation RMSE on first display of a medication's loaded results when the scored models have matching validation dates and forecast horizons. The user may switch models; the model card shows the selected RMSE and labels it lowest or not lowest with green or red text. When scores cannot be compared, the card reports that state without a ranking color.
 
 Alerts calculations span each selected model’s complete forecast period and compare only matching actual and forecast months. Each detail panel owns its From and To range, defaulting to available history and the full forecast; changing it redraws only that chart. Missing months remain gaps. Invalid ranges display a message, and Reset range restores the default.
+
+## Model data preparation
+
+`ModelDataStage`, embedded in Data Preparation, owns workbook selection, inspection and acknowledgement, progress and the persistent result summary. `ModelDataWorker` runs workbook inspection and preparation on a `QThread`, emitting progress and result signals; controls are disabled while busy and failures remain visible. The summary displays eligible counts by frequency and contract-option quality counts, output paths and issues. Contract periods are preserved in a separate file; the current horizon forecast and alerts do not select or use them.

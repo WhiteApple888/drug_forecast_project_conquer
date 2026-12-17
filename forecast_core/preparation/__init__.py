@@ -5,6 +5,7 @@ The date range defaults to the earliest and latest valid GSM posting dates.
 """
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from .gsm import parse_text_file, process_raw_data
@@ -56,6 +57,24 @@ def prepare_data(gsm_files, drug_master_file, gpo_file, *, start_date=None,
     combined = create_combined_dataframe(validated, master, validation)
     report('Extracting historical consumption')
     output = {'drug_master': master, 'gpo_validated': validated}
+    available_codes = set(pivots[0].index.get_level_values('Material Code').astype(str))
+    eligible = raw[(raw['Plant'] != 'TTSH MMD Plant') & raw['Movement T'].isin(
+        ['903', '904', '201', '202', '251', '252', '261', '262'])]
+    quantities = eligible['Qty'].astype(str).str.replace(',', '', regex=False).str.replace(' ', '', regex=False).str.removesuffix('-')
+    invalid = ~np.isfinite(pd.to_numeric(quantities, errors='coerce')) | pd.to_datetime(
+        eligible['Pstng Date'], format='%d.%m.%Y', errors='coerce').isna()
+    invalid_codes = set(eligible.loc[invalid, 'Material Code'].astype(str))
+    audit = []
+    for index, row in combined.reset_index(drop=True).iterrows():
+        codes = list(dict.fromkeys(c.strip() for c in str(row.get('Item_Code_Combined', '')).split(';') if c.strip() and c.strip().lower() != 'nan'))
+        audit.append({'source_row': index + 2, 'master_source_row': row.get('master_source_row', ''),
+                      'master_item_code': row.get('Item_Code_Key', ''), 'item_codes': ';'.join(codes),
+                      'matched_codes': ';'.join(c for c in codes if c in available_codes),
+                      'missing_codes': ';'.join(c for c in codes if c not in available_codes),
+                      'invalid_source_codes': ';'.join(c for c in codes if c in invalid_codes),
+                      'coverage_start': pivots[0].columns.min(),
+                      'coverage_end': pivots[0].columns.max()})
+    output['consumption_provenance'] = pd.DataFrame(audit)
     for name, pivot in zip(('daily', 'weekly', 'monthly'), pivots):
         consumption = extract_historical_consumption(combined, pivot.reset_index(), name)
         # Both tables have one row per GPO row, including unresolved codes.

@@ -33,6 +33,52 @@ class PreparationTest(unittest.TestCase):
         month = tables['monthly_consumption']
         self.assertEqual(month.iloc[0][pd.Timestamp('2025-01-01')], 7)
         self.assertEqual(tables['gpo_validated'].iloc[0]['Final_Code'], '123')
+        provenance = tables['consumption_provenance'].iloc[0]
+        self.assertEqual(provenance['matched_codes'], '123')
+        self.assertEqual(provenance['missing_codes'], '')
+
+    def test_linked_master_rows_use_first_history_end_to_end(self):
+        from forecast_core.preparation.model_data import prepare_model_data
+        from forecast_core.models.weighted_arima_es import load_series
+
+        # Final_Code order is B; A, but master order selects A. B's list also
+        # includes C: it must not contribute C or count B a second time.
+        master = pd.DataFrame([
+            {'ITEM_CODE': 'A', 'ITEM_NAME': 'PHENTERMINE', 'Old_Code': '', 'New_Code': 'B'},
+            {'ITEM_CODE': 'B', 'ITEM_NAME': 'PHENTERMINE', 'Old_Code': 'A', 'New_Code': 'C'},
+            {'ITEM_CODE': 'C', 'ITEM_NAME': 'Other', 'Old_Code': '', 'New_Code': ''},
+        ])
+        pd.DataFrame([['S/N', 'Description', 'GPO Code (Generic)', 'SDD Code (Generic)', 'Remarks'],
+                      [1, 'PHENTERMINE', 'B', 'A', '']]).to_excel(self.gpo, index=False, header=False)
+        self.gsm.write_text('|Plant|Sloc|Movement T|Material Code|Material D|Qty|Pstng Date|Mat. doc.|Reason|Remarks|Receipient|\n'
+                            '|TTSH PHD Plant|A|201|A|Drug|2-|15.01.2025|1|||x|\n'
+                            '|TTSH PHD Plant|A|201|B|Drug|3-|15.01.2025|2|||x|\n'
+                            '|TTSH PHD Plant|A|201|C|Drug|100-|15.01.2025|3|||x|\n', encoding='latin1')
+        with patch('forecast_core.preparation.process_drug_master', return_value=master):
+            tables, _ = prepare_data([self.gsm], self.master, self.gpo)
+        audit = tables['consumption_provenance'].iloc[0]
+        self.assertEqual((audit['master_source_row'], audit['master_item_code'], audit['item_codes']), (2, 'A', 'A;B'))
+        self.assertEqual(tables['monthly_consumption'].iloc[0][pd.Timestamp('2025-01-01')], 5)
+        workbook = self.path / 'prepared.xlsx'
+        with pd.ExcelWriter(workbook) as writer:
+            for name, frame in tables.items():
+                frame.to_excel(writer, sheet_name=name, index=False)
+        result = prepare_model_data(workbook, self.path / 'model')
+        self.assertEqual(result['included_rows'], 1)
+        series, _ = load_series(result['paths']['monthly'], '1-PHENTERMINE', min_months=1)
+        self.assertEqual(series.tolist(), [5])
+        self.assertTrue(series.index.is_unique)
+
+        # A selected code absent from the source must not become an invented zero.
+        self.gsm.write_text(self.gsm.read_text().replace('|TTSH PHD Plant|A|201|B|Drug|3-|15.01.2025|2|||x|\n', ''))
+        with patch('forecast_core.preparation.process_drug_master', return_value=master):
+            tables, _ = prepare_data([self.gsm], self.master, self.gpo)
+        with pd.ExcelWriter(workbook) as writer:
+            for name, frame in tables.items():
+                frame.to_excel(writer, sheet_name=name, index=False)
+        result = prepare_model_data(workbook, self.path / 'missing')
+        self.assertEqual(result['included_rows'], 0)
+        self.assertIn('Consumption data not found for code', str(result['issues']))
 
     def test_invalid_and_missing_input(self):
         with self.assertRaises(ValueError):

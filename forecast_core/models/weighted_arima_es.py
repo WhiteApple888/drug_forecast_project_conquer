@@ -81,7 +81,8 @@ def load_series(path, key, *, min_months=48, fitting_window=None):
             raise ForecastError(f"Invalid contract_start: {exc}") from exc
         if starts.isna().any() or starts.nunique() != 1:
             raise ForecastError('Each GPO_Key must have one unambiguous contract_start.')
-        if (dates >= starts).any():
+        all_dates = ('history_scope' in frame and frame['history_scope'].eq('all_dates').all())
+        if (dates >= starts).any() and not all_dates:
             raise ForecastError('Consumption must be strictly before the contract start month.')
     series = pd.Series(values.to_numpy(), index=pd.DatetimeIndex(dates)).sort_index()
     if series.index.has_duplicates:
@@ -99,6 +100,8 @@ def load_series(path, key, *, min_months=48, fitting_window=None):
             raise ForecastError(f"At least {min_months} consecutive monthly observations are required.")
         series.index.freq = 'MS'
     source = {'path': str(path), 'sha256': hashlib.sha256(raw).hexdigest(), 'gpo_key': key.strip()}
+    if 'history_scope' in frame and frame['history_scope'].eq('all_dates').all():
+        source['history_scope'] = 'all_dates'
     for column, name in (('contract_start', 'contract_start'), ('contract_end', 'contract_end'), ('SBA_Category', 'category')):
         if column not in frame:
             continue

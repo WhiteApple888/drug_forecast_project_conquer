@@ -4,6 +4,7 @@ from datetime import datetime
 
 from .. import run_logs
 from .fitting import FittingToast
+from .model_data import ModelDataStage
 
 from PySide6.QtCore import Qt, QObject, QThread, Signal, Slot
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
@@ -112,6 +113,7 @@ class DataPreparationPage(QWidget):
         layout.addWidget(self.view_logs, 0, Qt.AlignmentFlag.AlignRight)
         self.toast = None
 
+        layout.addWidget(label("Validate source data", "sectionTitle"))
         progress = card(); progress_layout = QHBoxLayout(progress)
         progress_layout.setContentsMargins(18, 24, 18, 24); progress_layout.setSpacing(0)
         self.step_buttons = []
@@ -164,7 +166,9 @@ class DataPreparationPage(QWidget):
         self.status = label("Select source files to begin.", "muted", True)
         actions.addWidget(self.back); actions.addStretch(); actions.addWidget(self.run_button); actions.addWidget(self.next); panel_layout.addLayout(actions)
         panel_layout.addWidget(self.status)
-        layout.addWidget(panel); layout.addStretch()
+        layout.addWidget(panel)
+        self.model_data = ModelDataStage(); layout.addWidget(self.model_data)
+        layout.addStretch()
         outer.addWidget(scroll_page(content)); self.set_step(0)
 
     def choose_files(self, index):
