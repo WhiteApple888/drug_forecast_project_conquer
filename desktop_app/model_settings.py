@@ -13,7 +13,7 @@ class ModelSettings:
         if raw is None:
             return defaults(model_id)
         try:
-            return validate(model_id, json.loads(raw))
+            return validate(model_id, {**defaults(model_id), **json.loads(raw)})
         except (TypeError, ValueError) as exc:
             raise ValueError(f'Saved {model_id} settings are invalid: {exc}') from exc
 

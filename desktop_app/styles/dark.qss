@@ -162,3 +162,24 @@ QToolButton#forecastDisclosure:focus { border: 1px solid #70bd9f; }
 QFrame#purchaseReferenceRow { background: #202927; border: 1px solid #394a44; border-radius: 8px; }
 QLabel#referenceCode { color: #b8dbcf; font-size: 12px; font-weight: 700; }
 QLabel#referenceValue { color: #c2d2ce; font-size: 12px; }
+
+/* Tuning start date controls */
+QCheckBox#customStartCheck { spacing: 9px; padding: 3px 0; color: #e0ebe9; }
+QCheckBox#customStartCheck:focus { border: 0; }
+QCheckBox#customStartCheck::indicator { width: 16px; height: 16px; border: 1px solid #60766d; border-radius: 4px; background: #252f2c; }
+QCheckBox#customStartCheck::indicator:hover { border-color: #20a886; }
+QCheckBox#customStartCheck::indicator:checked { background: #20a886; border-color: #20a886; image: url(__ASSETS__/check.svg); }
+QLineEdit#customStartDate { background: #252f2c; border: 1px solid #60766d; border-radius: 6px; padding: 5px 8px; min-height: 20px; color: #e0ebe9; }
+QLineEdit#customStartDate:focus { border: 2px solid #20a886; padding: 4px 7px; }
+QLineEdit#customStartDate:disabled { background: #202826; color: #718780; border-color: #42524b; }
+QPushButton#customStartCalendarButton { border-radius: 6px; padding: 6px 12px; min-height: 20px; }
+QPushButton#customStartCalendarButton::menu-indicator { image: none; width: 0; }
+QMenu#customStartCalendarMenu { background: #1b1b1b; border: 1px solid #42524b; border-radius: 9px; padding: 6px; }
+QCalendarWidget#customStartCalendar, QCalendarWidget#customStartCalendar QWidget { background: #1b1b1b; color: #e0ebe9; }
+QCalendarWidget#customStartCalendar QWidget#qt_calendar_navigationbar { background: #1b1b1b; }
+QCalendarWidget#customStartCalendar QToolButton { color: #e0ebe9; background: transparent; border: 0; border-radius: 5px; padding: 4px; min-width: 28px; min-height: 28px; font-weight: 600; }
+QCalendarWidget#customStartCalendar QToolButton:hover { background: #303e3a; }
+QCalendarWidget#customStartCalendar QMenu { background: #1b1b1b; color: #e0ebe9; }
+QCalendarWidget#customStartCalendar QSpinBox { background: #252f2c; color: #e0ebe9; selection-background-color: #20a886; }
+QCalendarWidget#customStartCalendar QAbstractItemView { background: #1b1b1b; color: #e0ebe9; selection-background-color: #20a886; selection-color: white; border: 0; outline: 0; }
+QCalendarWidget#customStartCalendar QTableView::item { padding: 0; border: 0; }

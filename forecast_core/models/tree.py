@@ -96,7 +96,7 @@ class TreeModel:
     def _params(self, params):
         from forecast_core.training.config import defaults, validate
         config = defaults(self.MODEL_ID)
-        expected = set(config) - {'training_months', 'validation_months', 'trials', 'cv_splits', 'seed'}
+        expected = set(config) - {'training_months', 'validation_months', 'trials', 'cv_splits', 'seed', 'custom_start_enabled', 'custom_start_date'}
         if not isinstance(params, dict) or set(params) != expected:
             raise ForecastError(f'Invalid {self.MODEL_LABEL} parameters.')
         for name, val in params.items():

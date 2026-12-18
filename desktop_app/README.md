@@ -111,3 +111,5 @@ Nuitka is not installed in the development environment used for this change. To 
 ```
 
 Copy the resulting `entry_script.dist` directory to another location or machine, start its executable, open Data Warehouse and check the displayed per-user warehouse location. Copy a complete test warehouse there (including hidden indexes), then check all model folders, active tags, rename/delete, fitting and forecasting. Bundle dependency and Qt plugin availability must also be checked on the target machine.
+
+Tuning starts at each medication's earliest available month by default, using 36 training months and the following 12 validation months. Both lengths can be changed in each model's hyperparameter settings. Enable **Custom start date** to type a date as `YYYY-MM-DD` or choose it from the calendar; its month becomes the first training month for each medication. The chosen month must exist and enough consecutive months must follow. Run All uses each model's saved tuning settings. Tuning artifacts record the effective training and validation dates. Restore defaults disables the custom start date.

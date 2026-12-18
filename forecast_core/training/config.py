@@ -1,8 +1,11 @@
 """Validated, independent tuning configurations shared by the UI and models."""
 from copy import deepcopy
 import math
+from datetime import date
+import re
+import pandas as pd
 
-COMMON = {'training_months': 36, 'validation_months': 12}
+COMMON = {'training_months': 36, 'validation_months': 12, 'custom_start_enabled': False, 'custom_start_date': ''}
 DEFAULTS = {
     'weighted_arima_es': {'arima_p': [0, 2], 'arima_d': [0, 2], 'arima_q': [0, 2],
         'trends': [None, 'add', 'mul'], 'seasonalities': [None, 'add', 'mul'],
@@ -46,6 +49,15 @@ def validate(model_id, value):
         if (not isinstance(v, list) or len(v) != 2 or
             not all((type(x) is int if integer_only else number(x)) and low <= x <= high for x in v) or v[0] > v[1]):
             raise ValueError(f'{name}: enter an ordered [minimum, maximum] within {low}–{high}.')
+    if type(value['custom_start_enabled']) is not bool or not isinstance(value['custom_start_date'], str):
+        raise ValueError('Custom start date setting is invalid.')
+    if value['custom_start_enabled']:
+        try:
+            if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value['custom_start_date']): raise ValueError()
+            parsed = date.fromisoformat(value['custom_start_date'])
+            if not 1678 <= parsed.year <= 2261: raise ValueError()
+        except ValueError as exc:
+            raise ValueError('Custom start date: enter a valid date in YYYY-MM-DD format.') from exc
     integer('training_months', 2); integer('validation_months', 1, 120 if model_id == 'willemain_bootstrap' else 2**32-1)
     if model_id == 'weighted_arima_es':
         for n in ('arima_p', 'arima_d', 'arima_q'): interval(n, 0, 50, True)
@@ -87,6 +99,14 @@ def validate(model_id, value):
 
 def split(series, settings):
     train = settings['training_months']; validation = settings['validation_months']
+    if settings.get('custom_start_enabled', False):
+        month = pd.Timestamp(settings['custom_start_date']).to_period('M').to_timestamp()
+        if month not in series.index:
+            raise ValueError(f'Selected start month {month:%Y-%m} is unavailable for this medication.')
+        series = series.loc[month:]
     if len(series) < train + validation:
         raise ValueError(f'Need at least {train + validation} consecutive months for the selected training and validation windows; found {len(series)}.')
+    window = series.iloc[:train + validation]
+    if not window.index.equals(pd.date_range(window.index[0], periods=len(window), freq='MS')):
+        raise ValueError('The selected window must contain consecutive monthly observations.')
     return series.iloc[:train], series.iloc[train:train + validation]

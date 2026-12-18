@@ -1,8 +1,9 @@
 """Model settings overlay with validated durable edits."""
 import json
+from pathlib import Path
 from PySide6.QtCore import Qt, QEvent, QDate
-from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QBoxLayout, QComboBox, QDialog, QFrame, QFormLayout, QHBoxLayout, QLineEdit, QPushButton, QRadioButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QIcon, QPainter, QTextCharFormat
+from PySide6.QtWidgets import QBoxLayout, QCalendarWidget, QCheckBox, QComboBox, QDialog, QFrame, QFormLayout, QHBoxLayout, QLineEdit, QMenu, QPushButton, QWidgetAction, QRadioButton, QScrollArea, QSpinBox, QToolButton, QVBoxLayout, QWidget
 from forecast_core.training.config import defaults
 from ..widgets.common import label
 
@@ -48,7 +49,7 @@ class ModelSettingsDialog(QDialog):
         controls = QVBoxLayout(content); controls.setContentsMargins(0, 0, 4, 0); controls.setSpacing(12)
         self.fields = {}
         if tuning:
-            controls.addWidget(label('Tuning uses consecutive windows starting with the earliest available observation. Fitting months are configured separately. Check that the tuning windows do not include the period you intend to forecast.', 'muted', True))
+            controls.addWidget(label('Tuning starts at the earliest available month for each medication unless a custom start date is selected. The default window is 36 training months followed by 12 validation months. Fitting months are configured separately. Check that the tuning windows do not include the period you intend to forecast.', 'muted', True))
             if model_id in ('random_forest', 'xgboost', 'lightgbm'):
                 controls.addWidget(label('Chronological cross-validation scores select tree parameters; the following validation window is evaluated separately using recursive forecasts.', 'muted', True))
             else:
@@ -57,7 +58,48 @@ class ModelSettingsDialog(QDialog):
             form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
             form.setHorizontalSpacing(16); form.setVerticalSpacing(9)
             config = store.load(model_id)
+            self.custom_start = QCheckBox('Custom start date'); self.custom_start.setObjectName('customStartCheck')
+            self.custom_start.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.start_date = QLineEdit(config['custom_start_date']); self.start_date.setPlaceholderText('YYYY-MM-DD')
+            self.start_date.setObjectName('customStartDate')
+            self.start_date.setAccessibleName('Custom start date (YYYY-MM-DD)')
+            self.calendar_button = QPushButton('Calendar'); self.calendar_button.setObjectName('customStartCalendarButton')
+            self.calendar_button.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.calendar_button.setAccessibleName('Choose custom start date')
+            self.calendar = QCalendarWidget(); self.calendar.setObjectName('customStartCalendar')
+            self.calendar.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+            self.calendar.setHorizontalHeaderFormat(QCalendarWidget.HorizontalHeaderFormat.ShortDayNames)
+            self.calendar.setMinimumSize(320, 270)
+            self.calendar.setDateRange(QDate(1678, 1, 1), QDate(2261, 12, 31))
+            assets = Path(__file__).resolve().parents[1] / 'assets'
+            for name, icon in (('qt_calendar_prevmonth', 'calendar-left.svg'), ('qt_calendar_nextmonth', 'calendar-right.svg')):
+                button = self.calendar.findChild(QToolButton, name)
+                button.setArrowType(Qt.ArrowType.NoArrow); button.setIcon(QIcon(str(assets / icon)))
+            weekend = QTextCharFormat(); weekend.setForeground(QColor('#819f96'))
+            self.calendar.setWeekdayTextFormat(Qt.DayOfWeek.Saturday, weekend)
+            self.calendar.setWeekdayTextFormat(Qt.DayOfWeek.Sunday, weekend)
+            menu = QMenu(self.calendar_button); menu.setObjectName('customStartCalendarMenu')
+            action = QWidgetAction(menu); action.setDefaultWidget(self.calendar); menu.addAction(action)
+            def sync_calendar():
+                selected = QDate.fromString(self.start_date.text().strip(), 'yyyy-MM-dd')
+                if selected.isValid(): self.calendar.setSelectedDate(selected)
+            menu.aboutToShow.connect(sync_calendar)
+            self.calendar_button.setMenu(menu)
+            def select_date(day):
+                self.start_date.setText(day.toString('yyyy-MM-dd')); menu.close()
+            self.calendar.clicked.connect(select_date)
+            self.calendar.activated.connect(select_date)
+            self.custom_start.toggled.connect(self.start_date.setEnabled)
+            self.custom_start.toggled.connect(self.calendar_button.setEnabled)
+            self.custom_start.toggled.connect(lambda: self.status.setText('Unsaved edits'))
+            self.start_date.textChanged.connect(lambda: self.status.setText('Unsaved edits'))
+            self.custom_start.setChecked(config['custom_start_enabled'])
+            self.start_date.setEnabled(self.custom_start.isChecked()); self.calendar_button.setEnabled(self.custom_start.isChecked())
+            controls.addWidget(self.custom_start)
+            date_row = QHBoxLayout(); date_row.setSpacing(8); date_row.addWidget(self.start_date, 1); date_row.addWidget(self.calendar_button)
+            form.addRow('Start date', date_row)
             for key, value in config.items():
+                if key in ('custom_start_enabled', 'custom_start_date'): continue
                 caption = FIELD_LABELS.get(key, key.replace('_', ' ').capitalize())
                 field = QLineEdit(json.dumps(value)); field.setObjectName('modelSettingsField'); field.setAccessibleName(caption)
                 field.textChanged.connect(lambda: self.status.setText('Unsaved edits'))
@@ -114,6 +156,7 @@ class ModelSettingsDialog(QDialog):
                 try: values[key] = json.loads(field.text())
                 except json.JSONDecodeError as exc:
                     raise ValueError(f'{FIELD_LABELS.get(key, key)}: enter valid JSON ({exc.msg})') from exc
+            values.update(custom_start_enabled=self.custom_start.isChecked(), custom_start_date=self.start_date.text().strip())
             self.store.save(self.model_id, values)
         except (ValueError, OSError) as exc:
             self.status.setText(f'Not saved: {exc}. Correct the settings before closing.')
@@ -129,6 +172,8 @@ class ModelSettingsDialog(QDialog):
         except (ValueError, OSError) as exc:
             self.status.setText(f'Could not restore defaults: {exc}'); return
         if not self.tuning: self.all_months.setChecked(True)
+        else:
+            self.custom_start.setChecked(False); self.start_date.clear()
         for key, field in self.fields.items(): field.setText(json.dumps(values[key]))
         self.status.setText('Defaults restored and saved')
 

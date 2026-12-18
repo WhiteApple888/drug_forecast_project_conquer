@@ -169,3 +169,5 @@ Alerts calculations span each selected model’s complete forecast period and co
 ## Model data preparation
 
 `ModelDataStage`, embedded in Data Preparation, owns workbook selection, inspection and acknowledgement, progress and the persistent result summary. `ModelDataWorker` runs workbook inspection and preparation on a `QThread`, emitting progress and result signals; controls are disabled while busy and failures remain visible. The summary displays eligible counts by frequency and contract-option quality counts, output paths and issues. Contract periods are preserved in a separate file; the current horizon forecast and alerts do not select or use them.
+
+The model settings overlay owns the tuning start checkbox, date text and calendar popup. The settings store persists them per model; shared tuning configuration validates dates and selects each medication's window in the background tuning flow. Disabled controls reflect the default earliest-month mode; invalid dates keep the overlay open with an error.

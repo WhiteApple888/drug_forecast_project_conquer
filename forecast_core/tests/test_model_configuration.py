@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
-from forecast_core.training.config import defaults, validate
+from forecast_core.training.config import defaults, validate, split
 from forecast_core.models import tsb, willemain_bootstrap, weighted_arima_es, tree
 from forecast_core.storage.batch import run_all, run_batch
 
@@ -26,6 +26,22 @@ class ConfigurationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'lagged'): validate('random_forest', c)
         c = defaults('weighted_arima_es'); c['training_months'] = 20
         with self.assertRaisesRegex(ValueError, 'Seasonal'): validate('weighted_arima_es', c)
+
+    def test_custom_and_default_month_windows(self):
+        series = pd.Series(range(60), index=pd.date_range('2018-01-01', periods=60, freq='MS'))
+        config = defaults('tsb')
+        train, val = split(series, config)
+        self.assertEqual((str(train.index[0].date()), str(train.index[-1].date()), str(val.index[-1].date())), ('2018-01-01', '2020-12-01', '2021-12-01'))
+        config.update(custom_start_enabled=True, custom_start_date='2019-01-25')
+        train, val = split(series, validate('tsb', config))
+        self.assertEqual(str(train.index[0].date()), '2019-01-01')
+        self.assertEqual(str(val.index[-1].date()), '2022-12-01')
+        config['custom_start_date'] = '2017-12-01'
+        with self.assertRaisesRegex(ValueError, 'unavailable'): split(series, config)
+        config['custom_start_date'] = '2020-01-01'
+        with self.assertRaisesRegex(ValueError, 'consecutive months'): split(series, config)
+        config['custom_start_date'] = '2020-02-30'
+        with self.assertRaisesRegex(ValueError, 'valid date'): validate('tsb', config)
 
     def test_tsb_windows_and_artifact_provenance(self):
         c = defaults('tsb'); c.update(training_months=24, validation_months=6, alphas=[.1], betas=[.2])
@@ -80,6 +96,21 @@ class ConfigurationTests(unittest.TestCase):
             result = run_all('fitting', data, self.root, list(configs), {}, cancel=lambda: len(seen) == 1)
         self.assertTrue(result['cancelled']); self.assertEqual(len(result['successes']), 1); self.assertEqual(len(result['unprocessed']), 3)
         self.assertIsNone(seen[0][2])
+
+    def test_run_all_custom_start_per_medication(self):
+        rows = []
+        for key, start in [('a', '2018-01-01'), ('b', '2019-01-01')]:
+            rows.extend({'GPO_Key': key, 'Date': d.strftime('%d/%m/%Y'), 'Consumption': 5} for d in pd.date_range(start, periods=60, freq='MS'))
+        pd.DataFrame(rows).to_csv(self.path, index=False)
+        tsb_config = defaults('tsb'); tsb_config.update(training_months=24, validation_months=4, alphas=[.2], betas=[.3], custom_start_enabled=True, custom_start_date='2020-01-15')
+        will_config = defaults('willemain_bootstrap'); will_config.update(training_months=24, validation_months=4, inner_training_months=16, inner_validation_months=4, bootstrap_counts=[3], jitters=[0], custom_start_enabled=True, custom_start_date='2020-01-15')
+        result = run_all('tuning', self.path, self.root, ['tsb', 'willemain_bootstrap'], {'tsb': tsb_config, 'willemain_bootstrap': will_config})
+        self.assertFalse(result['errors'])
+        self.assertEqual(len(result['successes']), 4)
+        for (model, key), path in result['successes'].items():
+            artifact = (tsb if model == 'tsb' else willemain_bootstrap).load_artifact(path, 'tuning')
+            self.assertEqual(artifact['split']['train_start'], '2020-01-01')
+            self.assertEqual(artifact['split']['validation_end'], '2022-04-01')
 
     def test_batch_passes_settings(self):
         config = defaults('tsb'); config.update(training_months=24, validation_months=4, alphas=[.2], betas=[.3])
