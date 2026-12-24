@@ -1,0 +1,83 @@
+"""Calculations for a request, using calendar months and decimal quantities."""
+from datetime import datetime
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from math import isfinite
+import re
+
+
+def number(value, *, positive=False):
+    try:
+        text = str(value).strip()
+        if isinstance(value, bool) or (isinstance(value, str) and not re.fullmatch(r'(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?', text)): return None
+        n = Decimal(text.replace(',', ''))
+        if not n.is_finite() or n < 0 or (positive and not n): return None
+        return n
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def month(value):
+    text = str(value or '').strip()
+    for fmt in ('%Y-%m-%d', '%Y-%m', '%b %Y', '%B %Y', '%d %b %Y', '%d %B %Y', '%d/%m/%Y'):
+        try:
+            d = datetime.strptime(text, fmt)
+            return d.year * 12 + d.month - 1
+        except ValueError: pass
+    return None
+
+
+def valid_model(model):
+    score = getattr(model, 'rmse', None)
+    return isinstance(score, (int, float)) and not isinstance(score, bool) and isfinite(score) and score >= 0
+
+
+def choose_model(medication, selected=''):
+    models = getattr(medication, 'models', ())
+    if selected:
+        return next((m for m in models if m.name == selected and valid_model(m)), None)
+    return min((m for m in models if valid_model(m)), key=lambda m: m.rmse, default=None)
+
+
+def calculate(model, start, end, pack, price, tpparams, overrides, ambiguous_items=False):
+    results = {}; reasons = {}
+    first, last = month(start), month(end)
+    months = last - first + 1 if first is not None and last is not None and last >= first else None
+    pack_num = number(pack, positive=True); price_num = number(price)
+    def store(key, calculated, reason):
+        if key in overrides:
+            n = number(overrides[key]); results[key] = n
+            reasons[key] = 'Purchaser override' if n is not None else 'Override must be a nonnegative number.'
+        else:
+            results[key] = calculated; reasons[key] = reason
+    total = None; issue = ''
+    if ambiguous_items: issue = 'Multiple item codes match; a single pack size cannot be assumed.'
+    elif not model or not valid_model(model): issue = 'Select an available model with a valid RMSE.'
+    elif months is None: issue = 'Enter a valid stock-out date and projection end date in order.'
+    elif pack_num is None: issue = 'Enter a positive pack size in the same units as the forecast.'
+    else:
+        values = []
+        for n in range(first, last + 1):
+            year, index = divmod(n, 12)
+            series = model.years.get(year, ())
+            val = number(series[index]) if index < len(series) and series[index] is not None else None
+            if val is None: break
+            values.append(val)
+        if len(values) != months: issue = 'Forecast is missing or invalid for one or more required months.'
+        else: total = (sum(values, Decimal(0)) / pack_num).to_integral_value(rounding=ROUND_CEILING) * pack_num
+    store('additional_qty', total, issue or 'Calculated: forecast rounded up to a pack multiple.')
+    additional = results['additional_qty']
+    lot = None
+    if len(tpparams) != 1: issue = 'Exactly one matching TPHD plant record is required.'
+    elif not str(tpparams[0].get('mrp', '')).strip(): issue = 'TPHD MRP type is missing.'
+    elif str(tpparams[0]['mrp']).strip().upper() == 'ND':
+        if months is None: issue = 'Enter valid stock-out and projection end dates for projection months.'
+        else: lot = Decimal(months * 2); issue = 'Calculated from projection months × 2.'
+    elif additional is None: issue = 'New Additional Qty is unavailable or invalid.'
+    elif (lot_size := number(tpparams[0].get('lot'), positive=True)) is None: issue = 'TPHD lot size must be positive.'
+    else: lot = (additional / lot_size).to_integral_value(rounding=ROUND_CEILING); issue = 'Calculated from quantity and TPHD lot size.'
+    store('lots', lot, issue)
+    packs = additional / pack_num if additional is not None and pack_num is not None else None
+    store('packs', packs, 'Calculated from quantity and pack size.' if packs is not None else 'A valid quantity and positive pack size are required.')
+    sa = results['packs'] * price_num if results['packs'] is not None and price_num is not None else None
+    store('sa_value', sa, 'Calculated from packs and price.' if sa is not None else 'A valid pack quantity and nonnegative price are required.')
+    return results, reasons

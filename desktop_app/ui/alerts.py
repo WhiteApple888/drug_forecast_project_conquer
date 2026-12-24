@@ -579,9 +579,6 @@ class FileSelectionOverlay(QDialog):
             button = QPushButton('Choose replacement…'); button.setAccessibleName(f'Replace {title} file')
             button.clicked.connect(lambda checked=False, k=kind: page.choose_file(k, self)); self.buttons.append(button)
             content.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft); box.addWidget(card_frame)
-        ranges = QHBoxLayout(); ranges.addWidget(label('From', 'muted')); self.range_from = QComboBox(); self.range_from.setAccessibleName('From month'); ranges.addWidget(self.range_from); ranges.addWidget(label('To', 'muted')); self.range_to = QComboBox(); self.range_to.setAccessibleName('To month'); ranges.addWidget(self.range_to); self.range_reset = QPushButton('Reset range'); ranges.addWidget(self.range_reset); ranges.addStretch(); box.addLayout(ranges)
-        self.range_message = label('', 'muted', True); box.addWidget(self.range_message)
-        self.range_from.currentIndexChanged.connect(self.refresh_chart); self.range_to.currentIndexChanged.connect(self.refresh_chart); self.range_reset.clicked.connect(self.reset_range)
         self.status = label('', 'muted', True); box.addWidget(self.status)
         outer.addWidget(surface, 0, Qt.AlignmentFlag.AlignCenter); self.update_files()
 

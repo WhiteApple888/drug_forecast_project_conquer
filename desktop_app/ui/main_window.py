@@ -11,6 +11,7 @@ from ..widgets.chart import HISTORY_COLOR
 from .pages import InputsPage, ForecastPage
 from .metrics import MetricsPage
 from .alerts import AlertsPage
+from .contract_renewal import ContractRenewalPage
 from .data_preparation import DataPreparationPage
 from .comparison import ComparisonOverlay
 from .fitting import ModelFittingPage, FittingDialog, FittingToast, MODEL_NAMES
@@ -44,11 +45,11 @@ class MainWindow(QMainWindow):
         side.addSpacing(20)
         self.side_section = label("WORKSPACE", "eyebrow"); side.addWidget(self.side_section); side.addSpacing(6)
         self.nav = []
-        self.nav_names = ("Data Preparation", "Data Warehouse", "Forecasting", "Metrics", "Hyperparameters", "Model Fitting", "Alerts")
+        self.nav_names = ("Data Preparation", "Data Warehouse", "Forecasting", "Metrics", "Hyperparameters", "Model Fitting", "Contract Renewal", "Alerts")
         for index, text in enumerate(self.nav_names):
             button = QPushButton(text); button.setObjectName("navButton"); button.setCheckable(True)
             button.setToolTip(f"Open {text} (Alt+{index+1})")
-            button.setIcon(QIcon(str(Path(__file__).resolve().parents[1] / "assets" / ("book.svg", "database.svg", "chart.svg", "book.svg", "database.svg", "chart.svg", "alert.svg")[index])))
+            button.setIcon(QIcon(str(Path(__file__).resolve().parents[1] / "assets" / ("book.svg", "database.svg", "chart.svg", "book.svg", "database.svg", "chart.svg", "renewal.svg", "alert.svg")[index])))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(lambda checked=False, i=index: self.navigate(i))
             side.addWidget(button); self.nav.append(button)
@@ -60,7 +61,7 @@ class MainWindow(QMainWindow):
         self.theme.setCursor(Qt.CursorShape.PointingHandCursor)
         h.addWidget(self.theme, 0, 2)
         main_layout.addWidget(header)
-        self.pages = QStackedWidget(); self.preparation = DataPreparationPage(); self.inputs = InputsPage(); self.forecast = ForecastPage(); self.metrics = MetricsPage(); self.alerts = AlertsPage()
+        self.pages = QStackedWidget(); self.preparation = DataPreparationPage(); self.inputs = InputsPage(); self.forecast = ForecastPage(); self.metrics = MetricsPage(); self.alerts = AlertsPage(); self.contract_renewal = ContractRenewalPage()
         self.period = self.forecast.period
         self.run_button = self.forecast.run_button
         self.load_latest_button = self.forecast.load_latest_button
@@ -102,7 +103,7 @@ class MainWindow(QMainWindow):
         self.fitting_controller.stopped.connect(self.fitting_stopped)
         self.inputs.browser.artifact_stopped.connect(self._artifact_stopped)
         self.inputs.browser.artifact_changed.connect(self._model_tag_changed)
-        for page in (self.preparation, self.inputs, self.forecast, self.metrics, self.tuning, self.fitting, self.alerts): self.pages.addWidget(page)
+        for page in (self.preparation, self.inputs, self.forecast, self.metrics, self.tuning, self.fitting, self.contract_renewal, self.alerts): self.pages.addWidget(page)
         main_layout.addWidget(self.pages,1)
         self._status_bar = QStatusBar(main); self._status_bar.setSizeGripEnabled(False)
         main_layout.addWidget(self._status_bar); shell.addWidget(main,1)
@@ -176,7 +177,7 @@ class MainWindow(QMainWindow):
 
     def _shortcut(self, key, handler):
         action = QAction(self); action.setShortcut(QKeySequence(key))
-        action.triggered.connect(lambda checked=False: handler() if self.fitting_dialog is None and self.comparison_overlay is None and self.alerts.overlay is None else None)
+        action.triggered.connect(lambda checked=False: handler() if self.fitting_dialog is None and self.comparison_overlay is None and self.alerts.overlay is None and self.contract_renewal.overlay is None else None)
         self.addAction(action)
 
     def navigate(self, index):
@@ -464,7 +465,11 @@ class MainWindow(QMainWindow):
             self.fitting_controller.cancel()
             event.ignore()
             return
+        if self.contract_renewal.overlay is not None and not self.contract_renewal.overlay.request_form.confirm_leave():
+            event.ignore()
+            return
         self.alerts.save_comparison_state()
+        self.contract_renewal.save_comparison_state()
         super().closeEvent(event)
 
     @Slot(object)
@@ -550,6 +555,7 @@ class MainWindow(QMainWindow):
     def _refresh_metrics(self):
         self.metrics.set_results(self.forecast_results_by_model, self.catalog_keys)
         self.alerts.set_forecasts(self.forecast_results_by_model)
+        self.contract_renewal.set_forecasts(self.forecast_results_by_model)
 
     def _catalog_outcome(self, state, message):
         if state == 'error': self.statusBar().showMessage(message, 10000)
@@ -639,3 +645,4 @@ class MainWindow(QMainWindow):
         self.forecast.local_chart.set_theme(self.dark)
         self.metrics.chart.set_theme(self.dark)
         self.alerts.dark = self.dark
+        self.contract_renewal.dark = self.dark
