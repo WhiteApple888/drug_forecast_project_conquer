@@ -127,6 +127,9 @@ class ConsumptionPanelTests(unittest.TestCase):
             page.file_loaded(None, 'past_12_months', 'report.xlsx', report, '')
             self.assertEqual(table.item(0, 1).text(), '5.17')
             self.assertEqual(report['records']['001']['months'][months[-1]], Decimal('6'))
+            report['records']['001'] = record('44271.67')
+            page.file_loaded(None, 'past_12_months', 'report.xlsx', report, '')
+            self.assertEqual([table.item(row, 1).text() for row in (0, 1)], ['44,271.67', '44,271.67'])
             page.overlay.add_panel(page.by_code['2-Second'])
             other = page.overlay.panels[-1]
             self.assertEqual([other.average_table.item(row, 1).text() for row in (0, 1)], ['9.00', '9.00'])

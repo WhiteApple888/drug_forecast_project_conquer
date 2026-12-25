@@ -1,7 +1,24 @@
 import unittest
 from decimal import Decimal
 from desktop_app.alerts import ForecastModel, Medication
-from desktop_app.request_calculations import calculate, choose_model
+from desktop_app.request_calculations import calculate, calculate_ata_letter, choose_model
+
+
+class AtaLetterTests(unittest.TestCase):
+    def test_missing_zero_and_thresholds(self):
+        reminder = '\nPlease state the reason for the increase in usage of more than 50% in the ATA letter.'
+        for values in [('', '1', '1', '1', '1'), ('1', '', '1', '1', '1'),
+                       ('1', '1', None, '1', '1'), ('1', '1', '1', '', '1'),
+                       ('1', '1', '1', '1', '0')]:
+            self.assertIsNone(calculate_ata_letter(*values))
+        self.assertEqual(calculate_ata_letter('0', '100000', '0', '1', '1'), 'ATA amount: $ 100,000.00')
+        self.assertEqual(calculate_ata_letter('10000', '1001', '0', '1', '1'), 'ATA amount for UV <10%: $ 1,001.00')
+        self.assertEqual(calculate_ata_letter('10000', '1001.01', '0', '1', '1'), 'ATA amount for UV >10%: $ 11,001.01')
+        self.assertEqual(calculate_ata_letter('100000', '49999', '0', '1', '1'), 'ATA amount for UV >10%: $ 149,999.00')
+        self.assertEqual(calculate_ata_letter('100000', '50000', '0', '0.666666', '1'), 'ATA amount for UV >10%: $ 99,999.90')
+        self.assertEqual(calculate_ata_letter('100000', '50000', '0', '0.66666666', '1'), 'ATA amount for UV >10%: $ 100,000.00')
+        self.assertEqual(calculate_ata_letter('100000', '50000', '0', '1', '1'), 'ATA amount for UV >10%: $ 150,000.00' + reminder)
+        self.assertEqual(calculate_ata_letter('100000', '50000', '0', '2', '3'), 'ATA amount for UV >10%: $ 100,000.00' + reminder)
 
 
 def model(name, score, values):

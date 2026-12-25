@@ -1,6 +1,6 @@
 """Calculations for a request, using calendar months and decimal quantities."""
 from datetime import datetime
-from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 from math import isfinite
 import re
 
@@ -31,11 +31,75 @@ def valid_model(model):
     return isinstance(score, (int, float)) and not isinstance(score, bool) and isfinite(score) and score >= 0
 
 
+def sourcing_reminder(sa_value):
+    """Return the guidance and colour category for an unrounded SA value."""
+    if sa_value is None:
+        return 'Unavailable', 'normal'
+    if sa_value < Decimal('5000.01'):
+        return 'For sourcing with value ≤5K: Close ITQ', 'normal'
+    if sa_value < Decimal('100000.01'):
+        return 'For sourcing with value >5K and ≤100K: OPEN ITQ for UNREGISTERED drugs and CLOSE ITQ for REGISTERED drugs.', 'blue'
+    return 'For sourcing with value >100K: OPEN RFP for UNREGISTERED drugs and CLOSE RFP for REGISTERED drugs.', 'red'
+
+
 def choose_model(medication, selected=''):
     models = getattr(medication, 'models', ())
     if selected:
         return next((m for m in models if m.name == selected and valid_model(m)), None)
     return min((m for m in models if valid_model(m)), key=lambda m: m.rmse, default=None)
+
+
+def calculate_ata(original, previous, new, price, pack):
+    """Return display values for the ATA table, preserving missing inputs."""
+    original, previous, new, price = map(number, (original, previous, new, price))
+    pack = number(pack, positive=True)
+    total_ext = previous + new if previous is not None and new is not None else None
+    total = original + total_ext if original is not None and total_ext is not None else None
+
+    def quantity(value):
+        return format(value, 'f') if value is not None else 'Unavailable'
+
+    def value(qty):
+        if qty is None or price is None or pack is None: return 'Unavailable'
+        return f'$ {(price * qty / pack).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP):,.2f}'
+
+    def percent(qty):
+        if original == 0: return '-'
+        if original is None or qty is None: return 'Unavailable'
+        return f'{(qty / original * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)}%'
+
+    result = {}
+    for name, qty in (('original', original), ('previous', previous), ('new', new),
+                      ('total_ext', total_ext), ('total', total)):
+        result[f'ata_{name}_qty'] = quantity(qty)
+        result[f'ata_{name}_value'] = value(qty)
+        if name in ('previous', 'new', 'total_ext'):
+            result[f'ata_{name}_uv'] = percent(qty)
+    allowance = ((original / 4 / pack).to_integral_value(rounding=ROUND_HALF_UP) * pack
+                 if original is not None and pack is not None else None)
+    result['allowance'] = quantity(allowance)
+    return result
+
+
+def calculate_ata_letter(original, previous, new, price, pack):
+    """Generate the workbook's ATA wording from unrounded input values."""
+    original, previous, new, price = map(number, (original, previous, new, price))
+    pack = number(pack, positive=True)
+    if any(value is None for value in (original, previous, new, price, pack)):
+        return None
+    extension = previous + new
+    uv = extension / original * 100 if original else None
+    if original == 0:
+        caption, quantity = 'ATA amount:', original + extension
+    elif uv > Decimal('10.01'):
+        caption, quantity = 'ATA amount for UV >10%:', original + extension
+    else:
+        caption, quantity = 'ATA amount for UV <10%:', extension
+    amount = price * quantity / pack
+    result = f'{caption} $ {amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP):,.2f}'
+    if uv is not None and amount >= 100000 and uv >= 50:
+        result += '\nPlease state the reason for the increase in usage of more than 50% in the ATA letter.'
+    return result
 
 
 def calculate(model, start, end, pack, price, tpparams, overrides, ambiguous_items=False):

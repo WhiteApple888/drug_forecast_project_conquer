@@ -184,7 +184,12 @@ QCalendarWidget#customStartCalendar QSpinBox { background: #ffffff; color: #2533
 QCalendarWidget#customStartCalendar QAbstractItemView { background: #ffffff; color: #253337; selection-background-color: #0d9275; selection-color: white; border: 0; outline: 0; }
 QCalendarWidget#customStartCalendar QTableView::item { padding: 0; border: 0; }
 QLineEdit#requestField, QPlainTextEdit#requestField { background: #ffffff; color: #253337; border: 1px solid #b9cbc5; border-radius: 6px; padding: 5px 8px; }
+QLabel#requestCurrencyPrefix { background: transparent; border: 0; padding: 0; color: #253337; }
 QLineEdit#requestField[autoPopulated="true"], QPlainTextEdit#requestField[autoPopulated="true"] { background: #e7f4f1; border-color: #91c4b8; }
+QPlainTextEdit#requestField[ataWarning="true"] { color: #b42318; }
+QLabel#requestReminder { color: #253337; background: #e7f4f1; border: 1px solid #91c4b8; border-radius: 6px; padding: 5px 24px 5px 8px; }
+QLabel#requestReminder[reminderColour="blue"] { color: #175cd3; }
+QLabel#requestReminder[reminderColour="red"] { color: #b42318; }
 QLineEdit#requestField:focus, QPlainTextEdit#requestField:focus { border: 2px solid #009d70; padding: 4px 7px; }
 QFrame#requestCard { background: #ffffff; border: 1px solid #d8e3df; border-radius: 10px; }
 QLabel#requestTableHeader { color: #526761; font-size: 11px; font-weight: 700; }

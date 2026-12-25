@@ -22,7 +22,7 @@ from ..alert_inputs import load_consumption, build_medications
 from ..renewal_consumption import STOCK_KEYS as STOCK_PROJECTION_KEYS, load_report, net_soh, stock_projection_values, summarize
 from ..widgets.chart import ForecastChart, HISTORY_COLOR, FORECAST_COLOR, _smooth
 from ..widgets.resize_handle import ChartResizeHandle
-from ..widgets.common import card, card_layout, label
+from ..widgets.common import card, card_layout, label, GroupedNumberEdit, group_number, ungroup_number
 from .fitting import FittingToast
 from .request_form import RequestForm
 
@@ -438,9 +438,9 @@ class StockBadgeDelegate(QStyledItemDelegate):
         editor.setGeometry(option.rect.adjusted(9, 6, -9, -6))
 
     def createEditor(self, parent, option, index):
-        editor = super().createEditor(parent, option, index)
+        editor = GroupedNumberEdit(parent) if index.column() in (1, 3) else super().createEditor(parent, option, index)
         if editor is not None and index.column() < 4:
-            editor.textChanged.connect(lambda text: self.panel.update_net_soh(index.column(), text))
+            editor.textChanged.connect(lambda text: self.panel.update_net_soh(index.column(), editor.text()))
         return editor
 
 
@@ -496,7 +496,7 @@ class AlertPanel(QFrame):
         self.stock_table = QTableWidget(1, len(self.STOCK_KEYS)); self.stock_table.setObjectName('stockTable'); self.stock_table.setAccessibleName('Stock and projection details')
         self.stock_table.setHorizontalHeaderLabels(('Current Stock on Hand (SOH)', 'Qty (minus from SOH)', 'Outstanding PO&SA', 'Ad-hoc Qty Adjustment (+/-)', 'Net SOH', 'Start Date', 'Out of Stock By', 'Projection Until'))
         self.stock_table.verticalHeader().hide(); self.stock_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.stock_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.stock_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.stock_table.setShowGrid(False); delegate = StockBadgeDelegate(self); self.stock_table.setItemDelegate(delegate)
         self.stock_table.itemChanged.connect(lambda item: self.update_net_soh() if item.column() < 4 else None)
         delegate.closeEditor.connect(lambda *_: self.update_net_soh())
@@ -514,7 +514,7 @@ class AlertPanel(QFrame):
         self.average_table.setHorizontalHeaderLabels(('Consumption', 'Monthly average'))
         self.average_table.verticalHeader().hide(); self.average_table.setShowGrid(False)
         self.average_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.average_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.average_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.average_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.average_table.verticalHeader().setDefaultSectionSize(32)
         self.average_table.setFixedHeight(116); self.average_table.setMinimumWidth(240); self.average_table.setMaximumWidth(320)
@@ -576,7 +576,7 @@ class AlertPanel(QFrame):
         for row, count in enumerate((6, 12)):
             value, _, reason = report['averages'].get(count, (None, '', report['reason']))
             item = self.average_table.item(row, 1)
-            item.setText(f'{Decimal(value):.2f}' if value is not None else '-')
+            item.setText(f'{Decimal(value):,.2f}' if value is not None else '-')
             item.setToolTip(reason)
             if reason and reason not in issues: issues.append(reason)
         self.average_status.setText(' '.join(issues))
@@ -585,7 +585,7 @@ class AlertPanel(QFrame):
                                                matches[0] if len(matches) == 1 else '')
         for col, key in enumerate(self.STOCK_KEYS):
             value = '' if key == 'net_soh' else stock_values[key]
-            item = QTableWidgetItem(value if value.strip() else '-')
+            item = QTableWidgetItem((group_number(value) if col < 5 else value) if value.strip() else '-')
             item.setData(Qt.ItemDataRole.UserRole, value)
             item.setToolTip(value if value.strip() else 'No value entered')
             if key in self.READ_ONLY_STOCK_KEYS: item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -598,13 +598,13 @@ class AlertPanel(QFrame):
         values = [item.text() if self.stock_editing else item.data(Qt.ItemDataRole.UserRole) for item in items[:4]]
         if edited_column is not None: values[edited_column] = edited_text
         result = net_soh(values) if items[0].data(Qt.ItemDataRole.UserRole) else None
-        items[4].setText(result if result is not None else '-')
+        items[4].setText(group_number(result) if result is not None else '-')
         items[4].setToolTip('Sum of the first four signed quantities; blank values count as zero.' if result is not None else 'Enter valid numbers in the first four columns.')
 
     def set_stock_editing(self, editing):
         self.stock_editing = editing; self.picker.setEnabled(not editing)
         self.stock_edit.setVisible(not editing); self.stock_save.setVisible(editing); self.stock_cancel.setVisible(editing)
-        self.stock_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection if editing else QAbstractItemView.SelectionMode.NoSelection)
+        self.stock_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.stock_table.setEditTriggers((QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed | QAbstractItemView.EditTrigger.AnyKeyPressed) if editing else QAbstractItemView.EditTrigger.NoEditTriggers)
         self.stock_table.viewport().update()
 
@@ -612,7 +612,7 @@ class AlertPanel(QFrame):
         self.set_stock_editing(True)
         for col in range(len(self.STOCK_KEYS)):
             if self.STOCK_KEYS[col] not in self.READ_ONLY_STOCK_KEYS:
-                item = self.stock_table.item(0, col); item.setText(item.data(Qt.ItemDataRole.UserRole))
+                item = self.stock_table.item(0, col); item.setText(group_number(item.data(Qt.ItemDataRole.UserRole)) if col < 5 else item.data(Qt.ItemDataRole.UserRole))
         self.update_net_soh()
         self.stock_table.setFocus(); self.stock_table.setCurrentCell(0, 1)
 
@@ -620,8 +620,14 @@ class AlertPanel(QFrame):
         self.set_stock_editing(False); self.refresh_stock_table(); self.stock_edit.setFocus()
 
     def stock_changes(self):
-        return {key: item.text() for col, key in enumerate(self.STOCK_KEYS)
-                if key not in self.READ_ONLY_STOCK_KEYS and (item := self.stock_table.item(0, col)).text() != item.data(Qt.ItemDataRole.UserRole)}
+        changes = {}
+        for col, key in enumerate(self.STOCK_KEYS):
+            if key in self.READ_ONLY_STOCK_KEYS: continue
+            item = self.stock_table.item(0, col)
+            value = ungroup_number(item.text()) if col < 5 else item.text()
+            original = ungroup_number(item.data(Qt.ItemDataRole.UserRole)) if col < 5 else item.data(Qt.ItemDataRole.UserRole)
+            if value != original: changes[key] = value
+        return changes
 
     def save_stock(self):
         self.stock_table.clearFocus()

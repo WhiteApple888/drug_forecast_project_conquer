@@ -6,24 +6,33 @@ import re
 import tempfile
 from datetime import date, datetime, timezone
 from pathlib import Path
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-from PySide6.QtCore import QObject, QPoint, QRunnable, QSettings, QStandardPaths, QThreadPool, Qt, Signal
-from PySide6.QtGui import QPainter, QPalette, QPen
+from PySide6.QtCore import QObject, QPoint, QRect, QRunnable, QSettings, QStandardPaths, QThreadPool, Qt, Signal
+from PySide6.QtGui import QPainter, QPalette, QPen, QTextDocument
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLineEdit,
                                QMessageBox, QFileDialog, QPlainTextEdit, QPushButton, QScrollArea,
-                               QTableWidget, QTableWidgetItem, QTabBar, QVBoxLayout, QWidget, QSizePolicy)
+                               QTableWidget, QTableWidgetItem, QTabBar, QVBoxLayout, QWidget, QSizePolicy, QLabel)
 
-from ..widgets.common import card_layout, label
+from ..widgets.common import card_layout, label, GroupedNumberEdit, ungroup_number
 from ..renewal_sources import SOURCE_KEYS, load_request_sources
 from ..renewal_consumption import STOCK_KEYS, stock_projection_values
 from ..plant_parameters import FIELDS, PLANTS, PLANT_KEYS, load_plant_parameters
-from ..request_calculations import calculate, choose_model
+from ..request_calculations import calculate, calculate_ata, calculate_ata_letter, choose_model, sourcing_reminder
 from ..forecast_models import MODEL_LABELS
 
 CALCULATED_KEYS = ('additional_qty', 'lots', 'packs', 'sa_value')
 OVERRIDEABLE_KEYS = ('additional_qty', 'lots')
 READ_ONLY_CALCULATED_KEYS = frozenset(('packs', 'sa_value'))
+GROUPED_NUMBER_KEYS = frozenset(('additional_qty', 'lots', 'price', 'pack_size', 'packs',
+                                 'original_qty', 'previous_qty', 'allowance',
+                                 'ata_original_qty', 'ata_previous_qty', 'ata_new_qty', 'ata_total_ext_qty', 'ata_total_qty'))
+ATA_CALCULATED_KEYS = frozenset(
+    f'ata_{row}_{suffix}' for row, suffixes in (
+        ('original', ('qty', 'value')), ('previous', ('qty', 'value', 'uv')),
+        ('new', ('qty', 'value', 'uv')), ('total_ext', ('qty', 'value', 'uv')),
+        ('total', ('qty', 'value'))) for suffix in suffixes
+) | {'allowance'}
 
 
 def plant_cell_text(value):
@@ -98,7 +107,8 @@ class FieldResizeHandle(QWidget):
         for length in (4, 8, 12): painter.drawLine(16 - length, 16, 16, 16 - length)
 
     def resize_field(self, height):
-        self.field.setFixedHeight(max(self.MINIMUM_HEIGHT, height))
+        minimum = self.field.content_height() if hasattr(self.field, 'content_height') else self.MINIMUM_HEIGHT
+        self.field.setFixedHeight(max(self.MINIMUM_HEIGHT, minimum, height))
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -144,6 +154,77 @@ class PreviewTextEdit(QPlainTextEdit):
         self.handle.raise_()
 
 
+class PriceEdit(GroupedNumberEdit):
+    """A numeric editor with a persistent, non-editable currency prefix."""
+    def __init__(self):
+        super().__init__()
+        self.currency_prefix = QLabel('$', self)
+        self.currency_prefix.setObjectName('requestCurrencyPrefix')
+        self.currency_prefix.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.currency_prefix.adjustSize()
+        self.setTextMargins(self.currency_prefix.sizeHint().width() + 6, 0, 0, 0)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.currency_prefix.adjustSize()
+        self.currency_prefix.move(9, (self.height() - self.currency_prefix.height()) // 2)
+
+
+class ReminderField(QLabel):
+    """Selectable, wrapping reminder with a user-adjustable height."""
+    def __init__(self):
+        super().__init__('Unavailable')
+        self.setObjectName('requestReminder'); self.setAccessibleName('Reminder')
+        self.setWordWrap(True); self.setMinimumWidth(0); self.setFixedHeight(36)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        self.handle = FieldResizeHandle(self, 'Reminder')
+
+    def content_height(self):
+        margins = self.contentsMargins()
+        width = max(1, self.width() - margins.left() - margins.right())
+        metrics = self.fontMetrics()
+        text_height = metrics.boundingRect(QRect(0, 0, width, 100000), Qt.TextFlag.TextWordWrap, self.text()).height()
+        return max(36, text_height + margins.top() + margins.bottom() + metrics.lineSpacing())
+
+    def fit_content(self):
+        if self.width() > 50 and self.content_height() > self.height():
+            self.setFixedHeight(self.content_height())
+
+    def setText(self, text):
+        super().setText(text)
+        self.fit_content()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.handle.move(self.width() - self.handle.width() - 2, self.height() - self.handle.height() - 2)
+        self.handle.raise_(); self.fit_content()
+
+
+class AtaLetterEdit(PreviewTextEdit):
+    """Read-only result that grows to show wrapped content and can be expanded."""
+    def __init__(self, title):
+        super().__init__(title)
+        self.setFixedHeight(120)
+        self.textChanged.connect(self.fit_content)
+
+    def content_height(self):
+        doc = QTextDocument()
+        doc.setDefaultFont(self.font())
+        doc.setPlainText(self.toPlainText() or self.placeholderText())
+        doc.setTextWidth(max(1, self.viewport().width() - 8))
+        return max(120, int(doc.size().height() + 25))
+
+    def fit_content(self):
+        height = self.content_height()
+        if height > self.height(): self.setFixedHeight(height)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit_content()
+
+
 class FormSection(QFrame):
     def __init__(self, title, fields, edits, resizable=False):
         super().__init__(); self.setObjectName('card')
@@ -173,16 +254,17 @@ class FormSection(QFrame):
         super().resizeEvent(event); self.reflow(1 if event.size().width() < 620 else 2)
 
 
-# Each field has a single owner and remains manually editable.
+# Each field has a single owner.
 FIELD_DEFINITIONS = {key: (title, multiline) for _, fields in SECTIONS for key, title, multiline in fields}
 
 
 def make_field(key, edits, caption=None):
     title, multiline = FIELD_DEFINITIONS[key]
-    edit = QPlainTextEdit() if multiline else QLineEdit()
+    edit = AtaLetterEdit(title) if key == 'ata_letter' else (QPlainTextEdit() if multiline else (PriceEdit() if key == 'price' else GroupedNumberEdit() if key in GROUPED_NUMBER_KEYS else QLineEdit()))
     edit.setObjectName('requestField'); edit.setAccessibleName(caption or title); edit.setMinimumWidth(0)
     edit.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-    if multiline: edit.setFixedHeight(64)
+    if multiline:
+        if key != 'ata_letter': edit.setFixedHeight(64)
     else: edit.setMinimumHeight(30)
     edits[key] = edit
     return edit
@@ -258,6 +340,7 @@ def add_compact_fields(box, keys, edits):
         grid.addWidget(caption, row, 0)
         grid.addWidget(make_field(key, edits), row, 1)
     grid.setColumnStretch(0, 5); grid.setColumnStretch(1, 4)
+    return grid
 
 
 class CompactCard(QFrame):
@@ -265,7 +348,7 @@ class CompactCard(QFrame):
     def __init__(self, title, keys, edits, badge=None):
         super().__init__(); self.setObjectName('requestCard')
         box = card_layout(self, 14, 9); add_heading(box, title, badge)
-        add_compact_fields(box, keys, edits)
+        self.grid = add_compact_fields(box, keys, edits)
 
 
 def grid_card(title, headers, rows, edits, badge=None, leading_keys=()):
@@ -343,6 +426,11 @@ class RequestLayout(QWidget):
             CompactCard('PRICING & PACK INFO', ('price', 'pack_size', 'bonus', 'packs', 'sa_value'), edits),
             remarks,
         ]
+        pricing_grid = self.cards[1].grid
+        self.reminder_caption = label('Reminder', 'muted', True)
+        self.reminder = ReminderField()
+        pricing_grid.addWidget(self.reminder_caption, 5, 0, Qt.AlignmentFlag.AlignTop)
+        pricing_grid.addWidget(self.reminder, 5, 1, Qt.AlignmentFlag.AlignTop)
         for key in SOURCE_KEYS: edits[key].setPlaceholderText('-')
         self.uom_status = label('', 'muted', True)
         self.uom_status.setTextFormat(Qt.TextFormat.PlainText)
@@ -491,17 +579,14 @@ class RequestForm(QWidget):
         self.content = RequestLayout(self.edits); scroll.setWidget(self.content); root.addWidget(scroll, 1)
         self.action_picker.currentChanged.connect(self.action_changed)
         actions = QHBoxLayout(); self.status = label('', 'muted', True); actions.addWidget(self.status, 1)
-        self.edit_button = QPushButton('Edit'); self.edit_button.clicked.connect(lambda: self.set_editing(True)); actions.addWidget(self.edit_button)
-        self.cancel_button = QPushButton('Cancel'); self.cancel_button.setAccessibleName('Cancel request form edits')
+        self.edit_button = QPushButton('Edit'); self.edit_button.setObjectName('stockEdit'); self.edit_button.clicked.connect(lambda: self.set_editing(True)); actions.addWidget(self.edit_button)
+        self.cancel_button = QPushButton('Cancel'); self.cancel_button.setObjectName('comparisonClose'); self.cancel_button.setAccessibleName('Cancel request form edits')
         self.cancel_button.clicked.connect(self.cancel_editing); actions.addWidget(self.cancel_button)
-        button_width = max(self.edit_button.sizeHint().width(), self.cancel_button.sizeHint().width())
-        self.edit_button.setFixedWidth(button_width); self.cancel_button.setFixedWidth(button_width)
         self.reset_button = QPushButton('Reset'); self.reset_button.setAccessibleName('Reset request form fields and calculations')
         self.reset_button.setToolTip('Clear unmapped fields and restore calculated values. Mapped fields are retained.')
         self.reset_button.clicked.connect(self.reset_form); actions.addWidget(self.reset_button)
         self.filename = label('New request · choose a file when saving', 'muted', True); root.addWidget(self.filename)
         self.save_button = QPushButton('Save'); self.save_button.setObjectName('primaryButton'); self.save_button.clicked.connect(self.save); actions.addWidget(self.save_button)
-        save_policy = self.save_button.sizePolicy(); save_policy.setRetainSizeWhenHidden(True); self.save_button.setSizePolicy(save_policy)
         root.addLayout(actions)
         for key, edit in self.edits.items():
             edit.textChanged.connect(lambda *args, k=key: self.field_changed(k))
@@ -514,12 +599,12 @@ class RequestForm(QWidget):
         return 'request_forms/' + hashlib.sha256(identity.encode('utf-8')).hexdigest()
 
     def values(self):
-        return {key: edit.toPlainText() if isinstance(edit, QPlainTextEdit) else edit.text() for key, edit in self.edits.items() if key not in PLANT_KEYS}
+        return {key: edit.toPlainText() if isinstance(edit, QPlainTextEdit) else ungroup_number(edit.text()) if key in GROUPED_NUMBER_KEYS else edit.text() for key, edit in self.edits.items() if key not in PLANT_KEYS}
 
     def field_changed(self, key):
         if self.loading: return
         if getattr(self, 'editing', False): self.edit_touched.add(key)
-        if key in OVERRIDEABLE_KEYS: self.overrides[key] = self.edits[key].text()
+        if key in OVERRIDEABLE_KEYS: self.overrides[key] = ungroup_number(self.edits[key].text())
         if key in SOURCE_KEYS:
             edit = self.edits[key]
             current = edit.toPlainText() if isinstance(edit, QPlainTextEdit) else edit.text()
@@ -530,23 +615,23 @@ class RequestForm(QWidget):
 
     def changed(self, *_):
         if not self.loading:
-            self.dirty = any(value != self.saved_values.get(key) for key, value in self.values().items() if key not in CALCULATED_KEYS) or self.overrides != self.saved_overrides or self.source_overrides != self.saved_source_overrides or self.action_picker.currentData() != self.saved_action or (self.model_picker.currentData() or '') != self.saved_model or any(self.stored_values.get(key) != self.saved_stored_values.get(key) for key in self.stored_values if key not in self.edits and not key.startswith('_'))
+            self.dirty = any(value != self.saved_values.get(key) for key, value in self.values().items() if key not in CALCULATED_KEYS and key not in ATA_CALCULATED_KEYS and key != 'ata_letter') or self.overrides != self.saved_overrides or self.source_overrides != self.saved_source_overrides or self.action_picker.currentData() != self.saved_action or (self.model_picker.currentData() or '') != self.saved_model or any(self.stored_values.get(key) != self.saved_stored_values.get(key) for key in self.stored_values if key not in self.edits and not key.startswith('_'))
             self.status.setText('Unsaved changes' if self.dirty else '')
 
-    def set_editing(self, editing, initial_action=None):
+    def set_editing(self, editing):
         if editing and not getattr(self, 'editing', False):
             self.edit_snapshot = {'values': self.values(), 'overrides': dict(self.overrides),
                                   'source_overrides': set(self.source_overrides), 'source_touched': set(self.source_touched),
                                   'source_keys': set(self.source_values), 'pending': set(self.legacy_source_pending),
-                                  'action': initial_action if initial_action is not None else self.action_picker.currentData(),
                                   'model': self.model_picker.currentData() or ''}
             self.edit_touched = set()
         self.editing = editing
         if not editing: self.edit_snapshot = None
-        for key, edit in self.edits.items(): edit.setReadOnly(not editing or key in PLANT_KEYS or key in READ_ONLY_CALCULATED_KEYS)
+        for key, edit in self.edits.items(): edit.setReadOnly(not editing or key in PLANT_KEYS or key in READ_ONLY_CALCULATED_KEYS or key in ATA_CALCULATED_KEYS or key == 'ata_letter')
         self.action_picker.setEnabled(True)
         self.edit_button.setVisible(not editing)
         self.cancel_button.setVisible(editing)
+        self.reset_button.setVisible(editing)
         self.save_button.setVisible(editing)
         self.reset_button.setEnabled(editing)
 
@@ -574,9 +659,6 @@ class RequestForm(QWidget):
                 if key in snapshot['source_touched']: self.source_touched.add(key)
                 else: self.source_touched.discard(key)
         self.overrides = dict(snapshot['overrides'])
-        self.action_picker.blockSignals(True)
-        self.action_picker.setCurrentIndex(self.action_picker.findData(snapshot['action']))
-        self.action_picker.blockSignals(False); self.content.set_mode(snapshot['action'])
         previous_model = snapshot['model']
         model_changed = (self.model_picker.currentData() or '') != previous_model
         if model_changed:
@@ -601,6 +683,9 @@ class RequestForm(QWidget):
             if not isinstance(data, dict): raise ValueError('Invalid request form')
         except (ValueError, TypeError):
             data = {}; self.status.setText('Saved form could not be read.')
+        # Retain manual text from older documents while showing the calculated result.
+        if data.get('ata_letter') and data.get('_ata_letter_override', True):
+            data.setdefault('_ata_letter_previous_text', data['ata_letter'])
         self.stored_values = data
         self.saved_action = data.get('_contract_action') if data.get('_contract_action') in ('renewal', 'extension') else ('extension' if data else 'renewal')
         self.action_picker.blockSignals(True); self.action_picker.setCurrentIndex(self.action_picker.findData(self.saved_action)); self.action_picker.blockSignals(False)
@@ -613,7 +698,7 @@ class RequestForm(QWidget):
         self.legacy_source_pending = (SOURCE_KEYS & data.keys() & self.edits.keys()) if source_metadata is None else (set(pending_metadata) if isinstance(pending_metadata, list) and all(isinstance(key, str) for key in pending_metadata) else set())
         self.source_touched = set()
         metadata = data.get('_calculation_overrides')
-        self.overrides = {key: data[key] for key in OVERRIDEABLE_KEYS if isinstance(data.get(key), str) and ((key in metadata) if isinstance(metadata, list) else bool(data[key]))}
+        self.overrides = {key: ungroup_number(data[key]) for key in OVERRIDEABLE_KEYS if isinstance(data.get(key), str) and ((key in metadata) if isinstance(metadata, list) else bool(data[key]))}
         self.saved_overrides = dict(self.overrides)
         self.loading = True
         for key, edit in self.edits.items():
@@ -695,8 +780,6 @@ class RequestForm(QWidget):
 
     def action_changed(self):
         self.content.set_mode(self.action_picker.currentData())
-        if not self.loading and hasattr(self, 'saved_action') and self.action_picker.currentData() != self.saved_action:
-            self.set_editing(True, initial_action=self.saved_action)
         self.changed()
 
     def populate_models(self):
@@ -732,7 +815,7 @@ class RequestForm(QWidget):
         self.edit_touched.update(self.overrides)
         self.overrides.clear(); self.loading = True
         for key, edit in self.edits.items():
-            if key in SOURCE_KEYS or key in PLANT_KEYS or key in CALCULATED_KEYS: continue
+            if key in SOURCE_KEYS or key in PLANT_KEYS or key in CALCULATED_KEYS or key in ATA_CALCULATED_KEYS or key == 'ata_letter': continue
             value = edit.toPlainText() if isinstance(edit, QPlainTextEdit) else edit.text()
             if not value: continue
             self.edit_touched.add(key)
@@ -742,12 +825,12 @@ class RequestForm(QWidget):
 
     def update_field_origins(self):
         for key, edit in self.edits.items():
-            automatic = (key in CALCULATED_KEYS and key not in self.overrides) or (key in SOURCE_KEYS and key not in self.source_overrides)
+            automatic = key in ATA_CALCULATED_KEYS or key == 'ata_letter' or (key in CALCULATED_KEYS and key not in self.overrides) or (key in SOURCE_KEYS and key not in self.source_overrides)
             if edit.property('autoPopulated') != automatic:
                 edit.setProperty('autoPopulated', automatic)
                 edit.style().unpolish(edit); edit.style().polish(edit); edit.update()
             description = 'Mapped or calculated value.' if automatic else ''
-            if key in READ_ONLY_CALCULATED_KEYS: description += ' Calculated automatically and read-only.'
+            if key in READ_ONLY_CALCULATED_KEYS or key in ATA_CALCULATED_KEYS or key == 'ata_letter': description += ' Calculated automatically and read-only.'
             if key in CALCULATED_KEYS: description += ' ' + edit.toolTip()
             edit.setAccessibleDescription(description.strip())
 
@@ -758,6 +841,12 @@ class RequestForm(QWidget):
         start = self.stored_values.get('out_stock', ''); end = self.stored_values.get('projection_until', '')
         rows = self.plant_values.get('TPHD', []) if len(getattr(self, 'final_codes', [])) <= 1 else []
         results, reasons = calculate(model, start, end, self.edits['pack_size'].text(), self.edits['price'].text(), [row[1] for row in rows], self.overrides, len(getattr(self, 'final_codes', [])) > 1)
+        reminder, colour = sourcing_reminder(results['sa_value'])
+        reminder_field = self.content.reminder
+        reminder_field.setText(reminder)
+        if reminder_field.property('reminderColour') != colour:
+            reminder_field.setProperty('reminderColour', colour)
+            reminder_field.style().unpolish(reminder_field); reminder_field.style().polish(reminder_field); reminder_field.update()
         model_text = f"{MODEL_LABELS.get(model.name, model.name)} · RMSE {model.rmse}" if model else 'Model unavailable'
         self.calculation_detail.setText(f'{model_text} · Period: {start or "?"} to {end or "?"} (inclusive months). Forecast and pack size must use the same units; quantity rounds up to whole packs.')
         self.calculation_status.setText(' · '.join(f'{title}: {"Override" if key in self.overrides else "Calculated" if results[key] is not None else "Unavailable"} ({reasons[key]})' for key, title in (('additional_qty', 'Quantity'), ('lots', 'Lots'), ('packs', 'Packs'), ('sa_value', 'SA value'))))
@@ -765,18 +854,41 @@ class RequestForm(QWidget):
         for key in CALCULATED_KEYS:
             edit = self.edits[key]; value = results[key]
             if key not in self.overrides:
-                edit.setText(format(value, 'f') if value is not None else '')
+                if value is None:
+                    text = ''
+                elif key == 'packs':
+                    text = format(value.to_integral_value(rounding=ROUND_HALF_UP), 'f')
+                elif key == 'sa_value':
+                    text = f'${value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP):,.2f}'
+                else:
+                    text = format(value, 'f')
+                edit.setText(text)
                 edit.setPlaceholderText('Unavailable' if value is None else '')
             detail = ('Override · ' if key in self.overrides else 'Calculated · ') + reasons[key]
             if key == 'additional_qty':
                 detail += f' Period: {start or "?"} to {end or "?"} (inclusive months). Forecast and pack size must use the same units; quantity rounds up to whole packs.'
             edit.setToolTip(detail)
+        ata = calculate_ata(self.edits['original_qty'].text(), self.edits['previous_qty'].text(),
+                            results['additional_qty'], self.edits['price'].text(), self.edits['pack_size'].text())
+        for key, value in ata.items():
+            self.edits[key].setText(value)
+        letter = calculate_ata_letter(self.edits['original_qty'].text(), self.edits['previous_qty'].text(),
+                                      results['additional_qty'], self.edits['price'].text(), self.edits['pack_size'].text())
+        letter_edit = self.edits['ata_letter']
+        letter_edit.setPlainText(letter or '')
+        letter_edit.setPlaceholderText('Unavailable: enter valid ATA quantities, price and pack size.' if letter is None else '')
+        warning = bool(letter and '\n' in letter)
+        if letter_edit.property('ataWarning') != warning:
+            letter_edit.setProperty('ataWarning', warning)
+            letter_edit.style().unpolish(letter_edit); letter_edit.style().polish(letter_edit); letter_edit.update()
+        letter_edit.fit_content()
         self.loading = False
         self.reset_button.setEnabled(getattr(self, 'editing', False))
         self.update_field_origins()
 
     def _legacy_values(self, current):
         data = dict(self.stored_values)
+        data['_ata_letter_override'] = False
         data['_calculation_overrides'] = list(self.overrides)
         data['_source_overrides'] = sorted(self.source_overrides)
         data['_source_origin_pending'] = sorted(self.legacy_source_pending - self.source_touched)
@@ -843,7 +955,7 @@ class RequestForm(QWidget):
         for key, value in current.items():
             previous = self.saved_values.get(key, '')
             if value != previous:
-                kind = 'calculated' if key in CALCULATED_KEYS and key not in self.overrides else 'user'
+                kind = 'calculated' if key in ATA_CALCULATED_KEYS or key == 'ata_letter' or (key in CALCULATED_KEYS and key not in self.overrides) else 'user'
                 changes.append({'field': key, 'previous': previous, 'new': value, 'origin': kind})
         previous_stock = self.document_extra.get('stock_projection')
         for key, value in self.stored_values.items():
@@ -907,6 +1019,8 @@ class RequestForm(QWidget):
                     raise ValueError('Invalid mapped field override information.')
             if not isinstance(data.get('_change_log', []), list) or not isinstance(data.get('_calculation_overrides', []), list):
                 raise ValueError('Invalid change history or calculation overrides.')
+            if '_ata_letter_override' in data and not isinstance(data['_ata_letter_override'], bool):
+                raise ValueError('Invalid ATA letter override information.')
             if 'final_code' in data and (not isinstance(data['final_code'], (str, list)) or (isinstance(data['final_code'], list) and not all(isinstance(code, str) for code in data['final_code']))):
                 raise ValueError('Invalid final_code identifiers.')
             if any(key in data and not isinstance(data[key], str) for key in self.edits):

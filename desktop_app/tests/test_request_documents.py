@@ -60,7 +60,7 @@ class RequestDocumentTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text())['vendor'], 'Changed')
         self.assertFalse(form.edit_button.isHidden()); self.assertTrue(form.save_button.isHidden())
 
-    def test_cancel_occupies_edit_position_and_restores_form_after_reset(self):
+    def test_cancel_restores_form_after_reset_and_keeps_current_action(self):
         path = self.directory / 'saved.json'
         path.write_text(json.dumps({'vendor': 'Original vendor', 'pack_size': '10', 'price': '2',
             'uom': 'TAB', 'buyer': 'Original note', 'ata_new_value': '321', 'additional_qty': '25',
@@ -69,10 +69,8 @@ class RequestDocumentTests(unittest.TestCase):
         form = self.form; form.sources_loaded(form.source_token, {'uom': 'TAB', 'buyer': 'Original note'}, [])
         form.resize(1000, 850); form.show(); self.app.processEvents()
         original_bytes = path.read_bytes()
-        edit_position = form.edit_button.geometry().topLeft()
         form.edit_button.click(); self.app.processEvents()
         self.assertTrue(form.edit_button.isHidden()); self.assertFalse(form.cancel_button.isHidden())
-        self.assertEqual(form.cancel_button.geometry().topLeft(), edit_position)
         self.assertEqual(form.reset_button.text(), 'Reset'); self.assertTrue(form.reset_button.isEnabled())
         form.edits['vendor'].setText('Changed')
         form.edits['buyer'].setPlainText('Changed source')
@@ -80,7 +78,7 @@ class RequestDocumentTests(unittest.TestCase):
         form.action_picker.setCurrentIndex(form.action_picker.findData('renewal'))
         form.reset_button.click()
         self.assertEqual(form.edits['vendor'].text(), '')
-        self.assertEqual(form.edits['ata_new_value'].text(), '')
+        self.assertEqual(form.edits['ata_new_value'].text(), 'Unavailable')
         self.assertEqual(form.edits['buyer'].toPlainText(), 'Changed source')
         self.assertEqual(form.edits['uom'].text(), 'TAB')
         self.assertEqual(form.overrides, {})
@@ -88,21 +86,35 @@ class RequestDocumentTests(unittest.TestCase):
         self.assertEqual(form.edits['vendor'].text(), 'Original vendor')
         self.assertEqual(form.edits['buyer'].toPlainText(), 'Original note')
         self.assertTrue(form.edits['buyer'].property('autoPopulated'))
-        self.assertEqual(form.edits['ata_new_value'].text(), '321')
+        self.assertEqual(form.edits['ata_new_value'].text(), '$ 5.00')
         self.assertEqual(form.edits['additional_qty'].text(), '25')
         self.assertEqual(form.overrides['additional_qty'], '25')
-        self.assertEqual(form.action_picker.currentData(), 'extension')
-        self.assertFalse(form.dirty); self.assertFalse(form.editing)
+        self.assertEqual(form.action_picker.currentData(), 'renewal')
+        self.assertFalse(form.editing)
         self.assertFalse(form.edit_button.isHidden()); self.assertTrue(form.cancel_button.isHidden())
         self.assertTrue(form.save_button.isHidden()); self.assertEqual(path.read_bytes(), original_bytes)
 
-    def test_cancel_after_action_switch_restores_action(self):
-        form = self.form
-        form.action_picker.setCurrentIndex(form.action_picker.findData('extension'))
-        self.assertTrue(form.editing); self.assertTrue(form.dirty)
-        form.cancel_button.click()
-        self.assertEqual(form.action_picker.currentData(), 'renewal')
-        self.assertFalse(form.editing); self.assertFalse(form.dirty)
+    def test_action_navigation_and_cancel_keep_selected_tab(self):
+        form = self.form; form.show(); self.app.processEvents()
+        for action in ('extension', 'renewal', 'extension'):
+            form.action_picker.setCurrentIndex(form.action_picker.findData(action))
+            self.assertFalse(form.editing)
+            self.assertFalse(form.edit_button.isHidden())
+            for button in (form.cancel_button, form.reset_button, form.save_button):
+                self.assertTrue(button.isHidden())
+            form.edit_button.click(); self.assertTrue(form.editing)
+            form.edits['vendor'].setText('Temporary')
+            for button in (form.cancel_button, form.reset_button, form.save_button):
+                self.assertFalse(button.isHidden())
+            form.cancel_button.click()
+            self.assertEqual(form.action_picker.currentData(), action)
+            self.assertFalse(form.editing)
+            self.assertEqual(form.edits['vendor'].text(), '')
+            self.assertFalse(form.edit_button.isHidden())
+            for button in (form.cancel_button, form.reset_button, form.save_button):
+                self.assertTrue(button.isHidden())
+        self.assertEqual(form.edit_button.objectName(), 'stockEdit')
+        self.assertEqual(form.cancel_button.objectName(), 'comparisonClose')
 
     def test_cancel_preserves_a_source_value_that_arrived_during_editing(self):
         form = self.form; form.set_editing(True)
@@ -177,12 +189,14 @@ class RequestDocumentTests(unittest.TestCase):
         self.assertEqual(form.edits['vendor'].text(), 'Unsaved')
         self.assertFalse(form.save_button.isHidden())
 
-    def test_changing_action_exposes_save_without_clicking_edit(self):
+    def test_changing_action_requires_edit_before_save(self):
         form = self.form
         self.assertFalse(form.editing)
         form.action_picker.setCurrentIndex(form.action_picker.findData('extension'))
-        self.assertTrue(form.dirty); self.assertTrue(form.editing)
-        self.assertTrue(form.edit_button.isHidden()); self.assertFalse(form.save_button.isHidden())
+        self.assertTrue(form.dirty); self.assertFalse(form.editing)
+        self.assertFalse(form.edit_button.isHidden()); self.assertTrue(form.save_button.isHidden())
+        form.edit_button.click()
+        self.assertFalse(form.save_button.isHidden())
 
     def test_save_suggests_medication_and_creation_date_but_allows_rename(self):
         from datetime import date
@@ -244,20 +258,20 @@ class RequestDocumentTests(unittest.TestCase):
         self.assertTrue(form.action_picker.isEnabled()); self.assertFalse(form.editing)
         self.assertEqual(form.action_picker.currentData(), 'renewal')
         form.action_picker.setCurrentIndex(1); self.assertTrue(form.dirty)
-        form.set_editing(True); form.edits['ata_new_value'].setText('123'); form.edits['vendor'].setText('Vendor')
+        form.set_editing(True); form.edits['vendor'].setText('Vendor')
         self.assertTrue(self.save_as(first))
         text = first.read_text(); data = json.loads(text)
         self.assertIn('\n  "', text); self.assertEqual(data['final_code'], ['001', '002'])
-        self.assertEqual(data['_contract_action'], 'extension'); self.assertEqual(data['ata_new_value'], '123')
+        self.assertEqual(data['_contract_action'], 'extension'); self.assertEqual(data['ata_new_value'], 'Unavailable')
         self.assertIn('manager', data); self.assertEqual(data['_version'], 1)
         self.assertEqual(next(iter(data)), 'stock_projection')
         self.assertTrue(any(c['field'] == '_contract_action' for c in data['_change_log'][0]['changes']))
         form.action_picker.setCurrentIndex(0); self.assertTrue(form.dirty)
-        self.assertEqual(form.edits['ata_new_value'].text(), '123')
+        self.assertEqual(form.edits['ata_new_value'].text(), 'Unavailable')
         self.assertTrue(form.save()); self.assertEqual(len(json.loads(first.read_text())['_change_log']), 2)
         self.assertTrue(self.save_as(second)); self.assertEqual(len(json.loads(second.read_text())['_change_log']), 3)
         self.assertTrue(self.load(first)); self.assertEqual(form.document_path, first)
-        self.assertEqual(form.edits['ata_new_value'].text(), '123'); self.assertEqual(form.action_picker.currentData(), 'renewal')
+        self.assertEqual(form.edits['ata_new_value'].text(), 'Unavailable'); self.assertEqual(form.action_picker.currentData(), 'renewal')
         self.assertEqual(len(form.document_history), 2)
 
     def test_legacy_unknown_fields_override_and_selection(self):

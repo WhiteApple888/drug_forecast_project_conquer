@@ -6,7 +6,7 @@ from PySide6.QtGui import QAction, QKeySequence, QIcon, QPixmap
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
     QFrame, QPushButton, QStackedWidget, QGridLayout, QDialog, QPlainTextEdit, QStatusBar)
 from ..controller import ForecastController
-from ..widgets.common import label
+from ..widgets.common import enable_table_copy, label
 from ..widgets.chart import HISTORY_COLOR
 from .pages import InputsPage, ForecastPage
 from .metrics import MetricsPage
@@ -27,6 +27,7 @@ from forecast_core.models.weighted_arima_es import MODEL_LABEL
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        enable_table_copy()
         self.setWindowTitle("Project Conquer · Forecast workspace")
         self.resize(1440, 920)
         self.controller = ForecastController(self)
