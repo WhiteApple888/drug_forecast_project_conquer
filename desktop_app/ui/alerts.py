@@ -418,7 +418,7 @@ class AlertPanel(QFrame):
     def reset_range(self):
         if self.range_from.count():
             self.range_from.blockSignals(True); self.range_to.blockSignals(True)
-            self.range_from.setCurrentIndex(0); self.range_to.setCurrentIndex(self.range_to.count()-1)
+            self.range_from.setCurrentIndex(max(0, self.range_from.count()-48)); self.range_to.setCurrentIndex(self.range_to.count()-1)
             self.range_from.blockSignals(False); self.range_to.blockSignals(False); self.refresh_chart()
 
     def refresh_chart(self, *_):

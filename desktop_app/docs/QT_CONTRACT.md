@@ -164,10 +164,37 @@ Alerts configuration is owned by `AlertsPage` and stored as one versioned Qt set
 
 Forecasting chooses the lowest validation RMSE on first display of a medication's loaded results when the scored models have matching validation dates and forecast horizons. The user may switch models; the model card shows the selected RMSE and labels it lowest or not lowest with green or red text. When scores cannot be compared, the card reports that state without a ranking color.
 
-Alerts calculations span each selected model’s complete forecast period and compare only matching actual and forecast months. Each detail panel owns its From and To range, defaulting to available history and the full forecast; changing it redraws only that chart. Missing months remain gaps. Invalid ranges display a message, and Reset range restores the default.
+Alerts calculations span each selected model’s complete forecast period and compare only matching actual and forecast months. Each detail panel owns its From and To range, defaulting to the latest 48 available calendar months (or the entire range when shorter); changing it redraws only that chart. Missing months remain gaps. Invalid ranges display a message, and Reset range restores the default.
 
 ## Model data preparation
 
 `ModelDataStage`, embedded in Data Preparation, owns workbook selection, inspection and acknowledgement, progress and the persistent result summary. `ModelDataWorker` runs workbook inspection and preparation on a `QThread`, emitting progress and result signals; controls are disabled while busy and failures remain visible. The summary displays eligible counts by frequency and contract-option quality counts, output paths and issues. Contract periods are preserved in a separate file; the current horizon forecast and alerts do not select or use them.
 
 The model settings overlay owns the tuning start checkbox, date text and calendar popup. The settings store persists them per model; shared tuning configuration validates dates and selects each medication's window in the background tuning flow. Disabled controls reflect the default earliest-month mode; invalid dates keep the overlay open with an error.
+
+The Contract Renewal page owns the selected past-12-month consumption report. `InputLoader` reads and aggregates it in the global thread pool; its completion signal installs the report on the page and refreshes the open medication panels. Each panel resolves its displayed medication’s codes whenever the selection changes. Report-derived stock and outstanding PO are read-only; previously saved PO overrides remain scoped to their report revision. Missing reports, unmatched codes, incomplete month headers, and unreadable values are displayed as unavailable with an explanation beside the stock table. Failed report replacements retain the previous selection.
+
+The Request Form keeps pack quantity and SA value read-only and recalculates them from their inputs, including when older saved forms contain overrides for those outputs. Quantity and lot overrides remain editable; Reset clears calculation overrides and unmapped request-form fields while retaining mapped fields. Cancel restores the editing-session state, including action, overrides and model selection. Mapped and calculated values use a theme-aware tint, with manual overrides shown in the normal field style and a text legend explaining the distinction.
+
+The responsive request layout places the ATA value for additional quantity and approval fields in separate cards. The purchaser and pharmacist fields retain their existing saved keys; previously saved ATA amounts remain in the stored document but are no longer displayed. Reflow moves the same card widgets between columns without replacing their fields.
+
+The Request Form owns a per-document segmented contract action selector. New forms default to Renewal. Older documents without a saved action default to Extension, matching their original visible cards. Renewal hides the ATA card; both modes save its values unchanged. The selector is available outside Edit and is saved with the document. Wide Renewal layouts place vendor and pricing side by side; Extension places those cards on the left and ATA on the right. Remarks and Approval follow the main details. Each remark field has a corner grip for pointer or keyboard resizing; its vertical scrollbar is hidden and its full text remains available through resizing and keyboard navigation. Calculated field labels and accessible descriptions identify their origin and explain unavailable results. Workbook and plant loading remain on the existing thread pool.
+
+## Request documents
+
+`AlertsOverlay` exposes Load request and delegates document state to `RequestForm`.
+The form owns the selected path, document revision, retained unknown keys, saved
+baseline and change history. Successful saves and loads emit a completion signal;
+the overlay shows the shared toast component above its content and dismisses it
+automatically. It validates files before confirming replacement;
+Edit and Cancel occupy the same position; Save appears while editing. Save prompts for a filename and writes an
+indented versioned document; an external revision check protects the active file. The contract action remains available outside edit
+mode and participates in dirty tracking. Source-field override metadata preserves
+the mapped tint across document round trips; older documents resolve origins
+against source values without replacing saved content. `stock_projection` in
+the JSON captures all eight current table values at request save time. The shared
+stock calculation keeps the table and snapshot consistent; report-derived and
+calculated snapshot values do not override the live report when loading. Existing settings remain the legacy
+source and continue to support stock editing. Local JSON files are read and
+atomically written on the UI thread; workbook and plant loading remain in the
+existing thread pool.

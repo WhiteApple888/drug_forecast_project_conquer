@@ -21,6 +21,28 @@ class CrossYearAlertsTest(unittest.TestCase):
         self.assertIsNone(result['percentage'])
 
 class RangeTest(unittest.TestCase):
+    def test_default_and_reset_show_latest_four_years_in_both_panels(self):
+        from PySide6.QtWidgets import QApplication
+        from desktop_app.ui.alerts import AlertsPage, AlertPanel
+        from desktop_app.ui.contract_renewal import AlertPanel as RenewalAlertPanel
+        app = QApplication.instance() or QApplication([])
+        model = ForecastModel('m', 1, {2027: (10,) * 11}, ('a', 'b'), 11)
+        med = Medication('a', 'A', None, {}, (model,), {2020: (2,) * 12})
+        page = AlertsPage(medications=(med,))
+        for panel_class in (AlertPanel, RenewalAlertPanel):
+            with self.subTest(panel=panel_class.__module__):
+                panel = panel_class(page, med, False, comparison=False)
+                self.assertEqual(panel.range_from.currentText(), 'Dec 2023')
+                self.assertEqual(panel.range_to.currentText(), 'Nov 2027')
+                self.assertEqual(len(panel.chart.display_months), 48)
+                panel.range_from.setCurrentIndex(0)
+                panel.range_to.setCurrentIndex(1)
+                panel.range_reset.click()
+                self.assertEqual(panel.range_from.currentText(), 'Dec 2023')
+                self.assertEqual(panel.range_to.currentText(), 'Nov 2027')
+                panel.close()
+        page.close(); app.processEvents()
+
     def test_range_is_local_and_resettable(self):
         from PySide6.QtWidgets import QApplication
         from desktop_app.ui.alerts import AlertsPage, AlertPanel

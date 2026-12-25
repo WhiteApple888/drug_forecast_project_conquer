@@ -119,3 +119,45 @@ Tuning starts at each medication's earliest available month by default, using 36
 The Request Form defaults to the loaded model with the lowest valid validation RMSE. Its model selector shares the medication's saved selection with the forecast panels. The calculation uses whole calendar months, inclusive, from **Out of Stock By** through **Projection Until** in the stock table. Every month must have a nonnegative forecast. New Additional Qty rounds the summed forecast up to a whole pack. The TPHD ND lot calculation uses the number of those inclusive months; other TPHD types use the TPHD fixed lot size. Multiple item codes or multiple TPHD matches require resolution before the affected calculations can be used.
 
 Forecast results do not include unit metadata. Enter pack size in the same base units as the forecast quantities. Amounts use decimal arithmetic. Existing saved calculation fields remain purchaser overrides. In Edit mode, entering a calculated field creates an override; the reset button for that field returns it to the calculation. Dependent fields use valid overrides. Overrides are saved with the request and do not reset when inputs change.
+
+### Request documents
+
+In Forecast Detail, open **Request Form** to review or edit a request. The contract
+operation defaults to Renewal for new requests and can be changed between Renewal
+and Extension at any time; switching keeps the ATA entries and marks the form as
+changed. Existing saved actions are retained. Mapped and calculated fields are
+green; editing a mapped value removes the tint, and restoring its source value
+returns the tint. Older documents infer mapped origins from the available source
+values when they did not record them. The filename shown below the
+form identifies the active document.
+
+Click **Edit** to change the request. **Cancel** restores the values from when
+editing began; **Reset** clears unmapped request-form fields and calculation
+overrides while retaining mapped fields. Reset can be undone with Cancel.
+**Save** opens a file picker each time. For a new request, the suggested
+name contains the medication number and name (with spaces replaced by underscores),
+the contract action and creation date, such as
+`5-ANAKINRA_100mg_INJ_renewal_2026-12-24.json`. For an
+existing request, the active file is suggested. You can choose another name or
+folder. The app adds `.json` if needed and remembers the last folder used. The
+file chooser asks before replacing an existing file. If an active file has
+changed outside the app, choose a different filename to keep both copies. Save
+errors appear in the form and in a message.
+
+Use **Load request** in the Forecast Detail header to select a JSON file. To find an older file saved without a `.json` extension, choose **All files** in the file picker. The
+app checks the file and asks about unsaved changes before replacing the form.
+Open the matching medication's Forecast Detail before loading its document.
+Older request values stored in application settings are still available when
+opening a medication; click Edit and Save to create a JSON document for them. Unrecognized
+saved keys are retained.
+
+JSON documents are indented and versioned. They include hidden and empty fields,
+item identifiers, the contract action and calculation overrides. The `stock_projection`
+object records all eight Stock & Projection values as a snapshot at request save
+time, including report-derived stock and calculated Net SOH; unavailable values are
+empty strings. Save edits in the Stock & Projection table, then save the request
+form to update its JSON. Loading a request restores editable values; stock and
+Net SOH continue to use the current report and calculation. Each successful
+save appends a UTC timestamp and field changes with previous and new values;
+changes are marked as user edits or recalculations. Earlier entries remain in
+the document. The history can be inspected in any text editor.

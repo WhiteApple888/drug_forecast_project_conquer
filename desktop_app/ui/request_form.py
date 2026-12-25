@@ -1,20 +1,29 @@
 """Manual request form fields from the projection workbook (rows 9–28)."""
 import json
+import hashlib
+import os
+import re
+import tempfile
+from datetime import date, datetime, timezone
+from pathlib import Path
 from decimal import Decimal, InvalidOperation
 
-from PySide6.QtCore import QObject, QPoint, QRunnable, QSettings, QThreadPool, Qt, Signal
+from PySide6.QtCore import QObject, QPoint, QRunnable, QSettings, QStandardPaths, QThreadPool, Qt, Signal
 from PySide6.QtGui import QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLineEdit,
-                               QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
-                               QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QSizePolicy)
+                               QMessageBox, QFileDialog, QPlainTextEdit, QPushButton, QScrollArea,
+                               QTableWidget, QTableWidgetItem, QTabBar, QVBoxLayout, QWidget, QSizePolicy)
 
 from ..widgets.common import card_layout, label
 from ..renewal_sources import SOURCE_KEYS, load_request_sources
+from ..renewal_consumption import STOCK_KEYS, stock_projection_values
 from ..plant_parameters import FIELDS, PLANTS, PLANT_KEYS, load_plant_parameters
 from ..request_calculations import calculate, choose_model
 from ..forecast_models import MODEL_LABELS
 
 CALCULATED_KEYS = ('additional_qty', 'lots', 'packs', 'sa_value')
+OVERRIDEABLE_KEYS = ('additional_qty', 'lots')
+READ_ONLY_CALCULATED_KEYS = frozenset(('packs', 'sa_value'))
 
 
 def plant_cell_text(value):
@@ -61,7 +70,7 @@ SECTIONS = (
           ('total_ext', 'Total ext/ novation', ('qty', 'value', 'uv')),
           ('total', 'Total (included original qty)', ('qty', 'value')))
         for suffix in suffixes for caption in ({'qty': 'Qty', 'value': 'Value ($)', 'uv': '% of UV'}[suffix],)) +
-        (('allowance', '25% Extension allowance · Qty', False), ('ata_amount', 'ATA amount', True),
+        (('allowance', '25% Extension allowance · Qty', False),
          ('ata_letter', 'ATA amount and letter on Ariba', True))),
     ('Remarks & approvals', (('general_remarks', 'Remarks', True),
         ('buyer', "Buyer's Note", True), ('drug_master_remarks', 'Drug Master / iPharm remarks', True), ('purchaser', 'Projection and MRP changes by purchaser', True),
@@ -72,20 +81,21 @@ SECTIONS = (
 
 class FieldResizeHandle(QWidget):
     """Resize one text field without changing its contents or edit state."""
-    MINIMUM_HEIGHT = 44
+    MINIMUM_HEIGHT = 36
 
     def __init__(self, field, title):
-        super().__init__(); self.field = field; self.drag_origin = None
-        self.setObjectName('requestResizeHandle'); self.setFixedHeight(16)
+        super().__init__(field); self.field = field; self.drag_origin = None
+        self.setObjectName('requestResizeHandle'); self.setFixedSize(20, 20)
         self.setCursor(Qt.CursorShape.SizeVerCursor); self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(f'Resize {title}')
         self.setToolTip('Drag vertically to resize; use Up and Down arrow keys when focused.')
 
     def paintEvent(self, event):
-        painter = QPainter(self); color = self.palette().color(QPalette.ColorRole.Highlight if self.hasFocus() else QPalette.ColorRole.Mid)
-        painter.setPen(QPen(color, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        x = self.width() // 2
-        for y in (6, 10): painter.drawLine(x - 11, y, x + 11, y)
+        painter = QPainter(self); painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        color = self.palette().color(QPalette.ColorRole.Highlight if self.hasFocus() else QPalette.ColorRole.Mid)
+        painter.setPen(QPen(color, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        if self.hasFocus(): painter.drawRoundedRect(self.rect().adjusted(1, 1, -2, -2), 3, 3)
+        for length in (4, 8, 12): painter.drawLine(16 - length, 16, 16, 16 - length)
 
     def resize_field(self, height):
         self.field.setFixedHeight(max(self.MINIMUM_HEIGHT, height))
@@ -120,6 +130,20 @@ class FieldResizeHandle(QWidget):
         super().focusOutEvent(event); self.update()
 
 
+class PreviewTextEdit(QPlainTextEdit):
+    def __init__(self, title):
+        super().__init__()
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setViewportMargins(0, 0, 18, 0)
+        self.handle = FieldResizeHandle(self, title)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.handle.move(self.width() - self.handle.width() - 2, self.height() - self.handle.height() - 2)
+        self.handle.raise_()
+
+
 class FormSection(QFrame):
     def __init__(self, title, fields, edits, resizable=False):
         super().__init__(); self.setObjectName('card')
@@ -128,14 +152,13 @@ class FormSection(QFrame):
         self.items = []; self.resizable = resizable; self.handles = {}
         for key, title, multiline in fields:
             widget = QWidget(); layout = QVBoxLayout(widget); layout.setContentsMargins(0, 0, 0, 0); layout.setSpacing(5)
-            caption = label(title, 'muted', True); layout.addWidget(caption)
-            edit = QPlainTextEdit() if multiline or resizable else QLineEdit()
+            caption = label(title + (' · source / editable' if resizable and key in SOURCE_KEYS else ''), 'muted', True); layout.addWidget(caption)
+            edit = PreviewTextEdit(title) if resizable else (QPlainTextEdit() if multiline else QLineEdit())
             edit.setObjectName('requestField'); edit.setAccessibleName(title); edit.setMinimumWidth(0)
-            if resizable or multiline: edit.setFixedHeight(72 if multiline else 44)
+            if resizable or multiline: edit.setFixedHeight(64 if key == 'general_remarks' else (36 if resizable else 72))
             else: edit.setMinimumHeight(34)
             layout.addWidget(edit)
-            if resizable:
-                handle = FieldResizeHandle(edit, title); self.handles[key] = handle; layout.addWidget(handle)
+            if resizable: self.handles[key] = edit.handle
             edits[key] = edit; self.items.append(widget)
         self.columns = 0; self.reflow(2)
 
@@ -183,7 +206,7 @@ class RequestPopover(QFrame):
     def __init__(self, badge, title, preferred_width=420, minimum_body_width=0):
         super().__init__(badge, Qt.WindowType.Popup)
         self.badge = badge; self.setObjectName('requestPopover')
-        self.preferred_width = preferred_width; self.minimum_body_width = minimum_body_width
+        self.preferred_width = preferred_width; self.minimum_body_width = minimum_body_width; self.compact_body = False
         box = card_layout(self, 14, 9)
         heading = QHBoxLayout(); heading.addWidget(label(title, 'sectionTitle', True), 1)
         close = QPushButton('×'); close.setObjectName('requestBadge')
@@ -200,8 +223,14 @@ class RequestPopover(QFrame):
         screen = QApplication.screenAt(self.badge.mapToGlobal(self.badge.rect().center())) or QApplication.primaryScreen()
         available = screen.availableGeometry()
         width = min(self.preferred_width, available.width() - 16)
-        self.body.setFixedWidth(max(1, self.minimum_body_width, width - 38)); self.body.adjustSize()
-        height = min(self.body.sizeHint().height() + 85, available.height() - 16)
+        self.body.setFixedWidth(max(1, self.minimum_body_width, width - (52 if self.compact_body else 38))); self.body.adjustSize()
+        if self.compact_body:
+            body_height = self.body_box.heightForWidth(self.body.width())
+            margins = self.layout().contentsMargins()
+            height = max(0, body_height) + self.layout().itemAt(0).sizeHint().height() + self.layout().spacing() + margins.top() + margins.bottom() + 8
+        else:
+            height = self.body.sizeHint().height() + 85
+        height = min(height, available.height() - 16)
         self.resize(width, max(1, height))
         anchor = self.badge.mapToGlobal(QPoint(0, self.badge.height()))
         x = max(available.left() + 8, min(anchor.x(), available.right() - width - 7))
@@ -222,6 +251,8 @@ def add_compact_fields(box, keys, edits):
     grid = QGridLayout(); grid.setHorizontalSpacing(10); grid.setVerticalSpacing(8); box.addLayout(grid)
     for row, key in enumerate(keys):
         title, _ = FIELD_DEFINITIONS[key]
+        if key in CALCULATED_KEYS:
+            title += ' · calculated' + (' / override' if key in OVERRIDEABLE_KEYS else '')
         caption = label(title, 'muted', True); caption.setMinimumWidth(0)
         caption.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         grid.addWidget(caption, row, 0)
@@ -241,7 +272,6 @@ def grid_card(title, headers, rows, edits, badge=None, leading_keys=()):
     frame, box = make_card(title, badge)
     if leading_keys:
         add_compact_fields(box, leading_keys, edits)
-        box.addWidget(label('ATA VALUE FOR ADDITIONAL QUANTITY', 'requestTableHeader', True))
     grid = QGridLayout(); grid.setHorizontalSpacing(4); grid.setVerticalSpacing(6); box.addLayout(grid)
     for col, heading in enumerate(headers):
         caption = label(heading, 'requestTableHeader', True); caption.setMinimumWidth(0)
@@ -295,6 +325,9 @@ class RequestLayout(QWidget):
         self.plant_popover.body_box.addWidget(self.plant_saved)
         rules_badge = make_badge('UV rules', 'Open upward variation rules')
         self.rules_popover = RequestPopover(rules_badge, 'Upward variation (UV) rules')
+        self.rules_popover.compact_body = True
+        self.rules_popover.body_box.setSpacing(4)
+        self.rules_popover.body_box.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.rules_popover.body_box.addWidget(label('Refer to the AA Matrix document on mynhg.nhg.com.sg.', 'muted', True))
         self.rules_popover.body_box.addWidget(label('UV ≤ 10%  ·  Approval amount is the upward variation amount(s).', 'muted', True))
         self.rules_popover.body_box.addWidget(label('UV > 10%  ·  Approval amount is the original approved purchase amount plus upward variation amount(s).', 'muted', True))
@@ -314,12 +347,12 @@ class RequestLayout(QWidget):
         self.uom_status = label('', 'muted', True)
         self.uom_status.setTextFormat(Qt.TextFormat.PlainText)
         self.cards[0].layout().addWidget(self.uom_status)
-        ata = grid_card('ATA & APPROVALS', ('', 'Qty', 'Value ($)', '% of UV'), ata_rows, edits, rules_badge,
+        ata = grid_card('ATA VALUE FOR ADDITIONAL QUANTITY', ('', 'Qty', 'Value ($)', '% of UV'), ata_rows, edits, rules_badge,
                         ('contract_number', 'original_qty', 'previous_qty'))
-        ata.layout().addWidget(label('APPROVAL DETAILS', 'requestTableHeader'))
-        add_compact_fields(ata.layout(), ('allowance', 'ata_amount', 'ata_letter', 'purchaser', 'pharmacist'), edits)
+        add_compact_fields(ata.layout(), ('allowance', 'ata_letter'), edits)
         self.cards.append(ata)
-        outer.addWidget(remarks); outer.addStretch(); self.reflow(2)
+        self.cards.append(CompactCard('APPROVAL', ('purchaser', 'pharmacist'), edits))
+        outer.addWidget(remarks); outer.addWidget(self.cards[4]); outer.addStretch(); self.mode = 'extension'; self.reflow(2)
 
     def set_plant_rows(self, values):
         table = self.plant_table
@@ -350,12 +383,21 @@ class RequestLayout(QWidget):
 
     def reflow(self, columns):
         if columns == self.columns: return
+        focus = QApplication.focusWidget()
+        for layout in self.column_layouts:
+            for index in (0, 1, 3): layout.removeWidget(self.cards[index])
         self.columns = columns
-        groups = {2: ((0, 1), (3,)),
-                  1: ((0, 1, 3),)}[columns]
+        groups = ({2: ((0,), (1,)), 1: ((0, 1),)} if self.mode == 'renewal' else
+                  {2: ((0, 1), (3,)), 1: ((0, 1, 3),)})[columns]
         for i, column in enumerate(self.column_widgets): column.setVisible(i < columns)
         for col, indices in enumerate(groups):
             for index in indices: self.column_layouts[col].addWidget(self.cards[index])
+        self.cards[3].setVisible(self.mode == 'extension')
+        if focus and self.isAncestorOf(focus) and focus.isVisible(): focus.setFocus()
+
+    def set_mode(self, mode):
+        if mode == self.mode: return
+        self.mode = mode; columns = self.columns; self.columns = 0; self.reflow(columns)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -397,11 +439,35 @@ class PlantLoader(QRunnable):
             pass  # The form may have closed while the workbook was being read.
 
 
+class ContractActionSwitch(QTabBar):
+    """Two visible choices backed by the form's existing saved action."""
+    def __init__(self):
+        super().__init__()
+        self.setObjectName('contractActionSwitch'); self.setAccessibleName('Contract action')
+        self.setDrawBase(False); self.setExpanding(False)
+        for text, value in (('Renewal', 'renewal'), ('Extension', 'extension')):
+            index = self.addTab(text); self.setTabData(index, value)
+
+    def currentData(self):
+        return self.tabData(self.currentIndex())
+
+    def findData(self, value):
+        return next((index for index in range(self.count()) if self.tabData(index) == value), -1)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Home, Qt.Key.Key_End):
+            self.setCurrentIndex(0 if event.key() == Qt.Key.Key_Home else self.count() - 1)
+            event.accept()
+        else: super().keyPressEvent(event)
+
+
 class RequestForm(QWidget):
     model_selected = Signal(str, str)
+    document_completed = Signal(str, str)
     def __init__(self, page, medication, comparison=False):
         super().__init__(); self.page = page; self.edits = {}; self.loading = False; self.dirty = False
         self.overrides = {}; self.saved_overrides = {}; self.plant_values = {}
+        self.document_path = None; self.document_digest = None; self.document_history = []; self.document_extra = {}
         self.code = medication.code; self.source_token = 0; self.source_workers = {}; self.plant_workers = {}; self.source_values = {}; self.source_issues = []
         root = QVBoxLayout(self); root.setContentsMargins(0, 12, 0, 0); root.setSpacing(10)
         header = QHBoxLayout(); self.identity = label('', 'sectionTitle', True); header.addWidget(self.identity, 1)
@@ -411,21 +477,32 @@ class RequestForm(QWidget):
             if self.picker.findData(medication.code) < 0: self.picker.addItem(f'{medication.name} · {medication.code}', medication.code)
             self.picker.setCurrentIndex(self.picker.findData(medication.code)); header.addWidget(self.picker)
         self.picker.setVisible(comparison); root.addLayout(header)
+        action_row = QHBoxLayout(); action_row.addWidget(label('Contract action', 'muted'))
+        self.action_picker = ContractActionSwitch()
+        action_row.addWidget(self.action_picker)
+        action_row.addWidget(label('ATA values are retained and saved in both modes.', 'muted', True), 1)
+        root.addLayout(action_row)
         model_row = QHBoxLayout(); model_row.addWidget(label('Forecast model', 'muted'))
         self.model_picker = QComboBox(); self.model_picker.setAccessibleName('Forecast model for request calculation')
         self.model_picker.currentIndexChanged.connect(self.select_model); model_row.addWidget(self.model_picker, 1); root.addLayout(model_row)
-        self.calculation_detail = label('', 'muted', True); root.addWidget(self.calculation_detail)
-        self.calculation_status = label('', 'muted', True); root.addWidget(self.calculation_status)
-        reset_row = QHBoxLayout(); self.reset_buttons = {}
-        for key, title in (('additional_qty', 'quantity'), ('lots', 'lots'), ('packs', 'packs'), ('sa_value', 'SA value')):
-            button = QPushButton('Reset ' + title); button.setAccessibleName('Reset ' + title + ' to calculated')
-            button.clicked.connect(lambda checked=False, k=key: self.reset_calculation(k)); reset_row.addWidget(button); self.reset_buttons[key] = button
-        root.addLayout(reset_row)
+        self.calculation_detail = label('', 'muted', True)
+        self.calculation_status = label('', 'muted', True)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.content = RequestLayout(self.edits); scroll.setWidget(self.content); root.addWidget(scroll, 1)
+        self.action_picker.currentChanged.connect(self.action_changed)
         actions = QHBoxLayout(); self.status = label('', 'muted', True); actions.addWidget(self.status, 1)
         self.edit_button = QPushButton('Edit'); self.edit_button.clicked.connect(lambda: self.set_editing(True)); actions.addWidget(self.edit_button)
-        self.save_button = QPushButton('Save request form'); self.save_button.setObjectName('primaryButton'); self.save_button.clicked.connect(self.save); actions.addWidget(self.save_button); root.addLayout(actions)
+        self.cancel_button = QPushButton('Cancel'); self.cancel_button.setAccessibleName('Cancel request form edits')
+        self.cancel_button.clicked.connect(self.cancel_editing); actions.addWidget(self.cancel_button)
+        button_width = max(self.edit_button.sizeHint().width(), self.cancel_button.sizeHint().width())
+        self.edit_button.setFixedWidth(button_width); self.cancel_button.setFixedWidth(button_width)
+        self.reset_button = QPushButton('Reset'); self.reset_button.setAccessibleName('Reset request form fields and calculations')
+        self.reset_button.setToolTip('Clear unmapped fields and restore calculated values. Mapped fields are retained.')
+        self.reset_button.clicked.connect(self.reset_form); actions.addWidget(self.reset_button)
+        self.filename = label('New request · choose a file when saving', 'muted', True); root.addWidget(self.filename)
+        self.save_button = QPushButton('Save'); self.save_button.setObjectName('primaryButton'); self.save_button.clicked.connect(self.save); actions.addWidget(self.save_button)
+        save_policy = self.save_button.sizePolicy(); save_policy.setRetainSizeWhenHidden(True); self.save_button.setSizePolicy(save_policy)
+        root.addLayout(actions)
         for key, edit in self.edits.items():
             edit.textChanged.connect(lambda *args, k=key: self.field_changed(k))
         self.picker.currentIndexChanged.connect(self.select_record); self.load(medication.code)
@@ -441,33 +518,102 @@ class RequestForm(QWidget):
 
     def field_changed(self, key):
         if self.loading: return
-        if key in CALCULATED_KEYS: self.overrides[key] = self.edits[key].text()
-        self.recalculate(); self.changed()
+        if getattr(self, 'editing', False): self.edit_touched.add(key)
+        if key in OVERRIDEABLE_KEYS: self.overrides[key] = self.edits[key].text()
+        if key in SOURCE_KEYS:
+            edit = self.edits[key]
+            current = edit.toPlainText() if isinstance(edit, QPlainTextEdit) else edit.text()
+            self.source_touched.add(key)
+            if key in self.source_values and current == self.source_values[key]: self.source_overrides.discard(key)
+            else: self.source_overrides.add(key)
+        self.recalculate(); self.update_field_origins(); self.changed()
 
     def changed(self, *_):
         if not self.loading:
-            self.dirty = any(value != self.saved_values.get(key) for key, value in self.values().items() if key not in CALCULATED_KEYS) or self.overrides != self.saved_overrides
+            self.dirty = any(value != self.saved_values.get(key) for key, value in self.values().items() if key not in CALCULATED_KEYS) or self.overrides != self.saved_overrides or self.source_overrides != self.saved_source_overrides or self.action_picker.currentData() != self.saved_action or (self.model_picker.currentData() or '') != self.saved_model or any(self.stored_values.get(key) != self.saved_stored_values.get(key) for key in self.stored_values if key not in self.edits and not key.startswith('_'))
             self.status.setText('Unsaved changes' if self.dirty else '')
 
-    def set_editing(self, editing):
+    def set_editing(self, editing, initial_action=None):
+        if editing and not getattr(self, 'editing', False):
+            self.edit_snapshot = {'values': self.values(), 'overrides': dict(self.overrides),
+                                  'source_overrides': set(self.source_overrides), 'source_touched': set(self.source_touched),
+                                  'source_keys': set(self.source_values), 'pending': set(self.legacy_source_pending),
+                                  'action': initial_action if initial_action is not None else self.action_picker.currentData(),
+                                  'model': self.model_picker.currentData() or ''}
+            self.edit_touched = set()
         self.editing = editing
-        for key, edit in self.edits.items(): edit.setReadOnly(not editing or key in PLANT_KEYS)
-        self.edit_button.setEnabled(not editing)
-        self.save_button.setEnabled(editing)
-        for key, button in self.reset_buttons.items(): button.setEnabled(editing and key in self.overrides)
+        if not editing: self.edit_snapshot = None
+        for key, edit in self.edits.items(): edit.setReadOnly(not editing or key in PLANT_KEYS or key in READ_ONLY_CALCULATED_KEYS)
+        self.action_picker.setEnabled(True)
+        self.edit_button.setVisible(not editing)
+        self.cancel_button.setVisible(editing)
+        self.save_button.setVisible(editing)
+        self.reset_button.setEnabled(editing)
 
-    def load(self, code):
+    def cancel_editing(self):
+        snapshot = getattr(self, 'edit_snapshot', None)
+        if not self.editing or snapshot is None: return
+        self.loading = True
+        for key in self.edit_touched:
+            if key not in snapshot['values']: continue
+            value = snapshot['values'][key]
+            if (key in SOURCE_KEYS and key not in snapshot['source_overrides'] and key not in snapshot['source_keys']
+                    and key not in self.stored_values and key in self.source_values):
+                value = self.source_values[key]
+                self.saved_values[key] = value
+            edit = self.edits[key]
+            if isinstance(edit, QPlainTextEdit): edit.setPlainText(value)
+            else: edit.setText(value)
+            if key in SOURCE_KEYS:
+                if key in snapshot['pending'] and key not in self.legacy_source_pending and value == self.saved_values.get(key):
+                    overridden = key in self.saved_source_overrides
+                else:
+                    overridden = key in snapshot['source_overrides']
+                if overridden: self.source_overrides.add(key)
+                else: self.source_overrides.discard(key)
+                if key in snapshot['source_touched']: self.source_touched.add(key)
+                else: self.source_touched.discard(key)
+        self.overrides = dict(snapshot['overrides'])
+        self.action_picker.blockSignals(True)
+        self.action_picker.setCurrentIndex(self.action_picker.findData(snapshot['action']))
+        self.action_picker.blockSignals(False); self.content.set_mode(snapshot['action'])
+        previous_model = snapshot['model']
+        model_changed = (self.model_picker.currentData() or '') != previous_model
+        if model_changed:
+            self.model_picker.blockSignals(True)
+            self.model_picker.setCurrentIndex(max(0, self.model_picker.findData(previous_model)))
+            self.model_picker.blockSignals(False)
+        self.loading = False
+        if model_changed: self.select_model()
+        else: self.recalculate()
+        self.set_editing(False); self.update_field_origins(); self.changed(); self.edit_button.setFocus()
+
+    def load(self, code, document=None, path=None, digest=None):
         self.source_token += 1; token = self.source_token
         self.code = code; medication = self.page.by_code.get(code)
         self.identity.setText(medication.name if medication else code)
+        self.document_path = path; self.document_digest = digest
+        self.document_history = list(document.get('_change_log', [])) if document else []
+        self.document_extra = dict(document or {})
+        self.filename.setText(str(path) if path else 'New request · choose a file when saving')
         try:
-            data = json.loads(self.page.settings.value(self.storage_key(code), '{}'))
+            data = dict(document) if document is not None else json.loads(self.page.settings.value(self.storage_key(code), '{}'))
             if not isinstance(data, dict): raise ValueError('Invalid request form')
         except (ValueError, TypeError):
             data = {}; self.status.setText('Saved form could not be read.')
-        self.stored_values = data; self.source_values = {}; self.source_issues = []; self.plant_values = {}
+        self.stored_values = data
+        self.saved_action = data.get('_contract_action') if data.get('_contract_action') in ('renewal', 'extension') else ('extension' if data else 'renewal')
+        self.action_picker.blockSignals(True); self.action_picker.setCurrentIndex(self.action_picker.findData(self.saved_action)); self.action_picker.blockSignals(False)
+        self.content.set_mode(self.saved_action)
+        self.source_values = {}; self.source_issues = []; self.plant_values = {}
+        source_metadata = data.get('_source_overrides')
+        self.source_overrides = set(source_metadata) if isinstance(source_metadata, list) and all(isinstance(key, str) for key in source_metadata) else set()
+        self.saved_source_overrides = set(self.source_overrides)
+        pending_metadata = data.get('_source_origin_pending', [])
+        self.legacy_source_pending = (SOURCE_KEYS & data.keys() & self.edits.keys()) if source_metadata is None else (set(pending_metadata) if isinstance(pending_metadata, list) and all(isinstance(key, str) for key in pending_metadata) else set())
+        self.source_touched = set()
         metadata = data.get('_calculation_overrides')
-        self.overrides = {key: data[key] for key in CALCULATED_KEYS if isinstance(data.get(key), str) and ((key in metadata) if isinstance(metadata, list) else bool(data[key]))}
+        self.overrides = {key: data[key] for key in OVERRIDEABLE_KEYS if isinstance(data.get(key), str) and ((key in metadata) if isinstance(metadata, list) else bool(data[key]))}
         self.saved_overrides = dict(self.overrides)
         self.loading = True
         for key, edit in self.edits.items():
@@ -475,8 +621,16 @@ class RequestForm(QWidget):
             if key in PLANT_KEYS: edit.setPlaceholderText('-'); edit.setToolTip('')
             if isinstance(edit, QPlainTextEdit): edit.setPlainText(value)
             else: edit.setText(value)
-        self.loading = False; self.populate_models(); self.recalculate(); self.saved_values = self.values(); self.dirty = False
-        self.set_editing(False)
+        self.loading = False; self.populate_models()
+        selected_model = data.get('_forecast_model', self.model_picker.currentData() or '')
+        if isinstance(selected_model, str):
+            self.model_picker.blockSignals(True)
+            if selected_model and self.model_picker.findData(selected_model) < 0: self.model_picker.addItem(f'{selected_model} · unavailable', selected_model)
+            self.model_picker.setCurrentIndex(max(0, self.model_picker.findData(selected_model))); self.model_picker.blockSignals(False)
+        self.saved_model = self.model_picker.currentData() or ''
+        self.saved_stored_values = dict(data)
+        self.recalculate(); self.saved_values = self.values(); self.dirty = False
+        self.set_editing(False); self.update_field_origins()
         self.content.plant_status.setText('Loading MRP workbook values…')
         self.content.uom_status.setText('Loading workbook UOM…')
         saved = [f'{plant} · {FIELD_DEFINITIONS[f"{plant.lower()}_{key}"][0]}: {data[f"{plant.lower()}_{key}"] or "(empty)"}'
@@ -484,8 +638,10 @@ class RequestForm(QWidget):
         self.content.plant_saved.setText('Previously saved values: ' + ' · '.join(saved) if saved else '')
         self.content.set_plant_rows(None)
         matches = [values[2] for values, serial in self.page.validated_rows if f'{serial}-{values[1]}' == code]
-        final_code = matches[0] if len(matches) == 1 else ''
-        self.final_codes = [part.strip() for part in final_code.split(';') if part.strip()]
+        source_codes = list(dict.fromkeys(part.strip() for match in matches for part in str(match).split(';') if part.strip()))
+        self.final_codes = list(data.get('final_code', source_codes)) if isinstance(data.get('final_code', source_codes), list) else [part.strip() for part in str(data['final_code']).split(';') if part.strip()]
+        final_code = ';'.join(self.final_codes)
+        self.recalculate(); self.saved_values = self.values()
         worker = SourceLoader(token, self.page.validated_path, final_code)
         self.source_workers[token] = worker
         worker.signals.finished.connect(self.sources_loaded)
@@ -511,6 +667,18 @@ class RequestForm(QWidget):
                            or 'Could not load workbook values' in issue]
         self.content.uom_status.setText('Workbook UOM: ' + (uom or '-') +
                                         (' · ' + ' '.join(relevant_issues) if relevant_issues else ''))
+        resolved_legacy = set()
+        for key in self.legacy_source_pending & values.keys():
+            if issues and not values[key] and self.saved_values.get(key, ''):
+                continue
+            resolved_legacy.add(key)
+            saved_override = self.saved_values.get(key, '') != values[key]
+            if saved_override: self.saved_source_overrides.add(key)
+            else: self.saved_source_overrides.discard(key)
+            if key not in self.source_touched:
+                if saved_override: self.source_overrides.add(key)
+                else: self.source_overrides.discard(key)
+        self.legacy_source_pending.difference_update(resolved_legacy)
         self.loading = True
         for key, value in values.items():
             if key in self.stored_values or key not in self.edits: continue
@@ -522,8 +690,14 @@ class RequestForm(QWidget):
             self.saved_values[key] = value
         self.loading = False
         self.recalculate()
-        self.changed()
+        self.update_field_origins(); self.changed()
         if self.dirty: self.status.setText('Unsaved changes')
+
+    def action_changed(self):
+        self.content.set_mode(self.action_picker.currentData())
+        if not self.loading and hasattr(self, 'saved_action') and self.action_picker.currentData() != self.saved_action:
+            self.set_editing(True, initial_action=self.saved_action)
+        self.changed()
 
     def populate_models(self):
         medication = self.page.by_code.get(self.code)
@@ -546,7 +720,36 @@ class RequestForm(QWidget):
         self.recalculate(); self.changed()
 
     def reset_calculation(self, key):
-        self.overrides.pop(key, None); self.recalculate(); self.changed()
+        if getattr(self, 'editing', False) and key in self.overrides: self.edit_touched.add(key)
+        self.overrides.pop(key, None); self.recalculate(); self.update_field_origins(); self.changed()
+
+    def reset_calculations(self):
+        if getattr(self, 'editing', False): self.edit_touched.update(self.overrides)
+        self.overrides.clear(); self.recalculate(); self.update_field_origins(); self.changed()
+
+    def reset_form(self):
+        if not self.editing: return
+        self.edit_touched.update(self.overrides)
+        self.overrides.clear(); self.loading = True
+        for key, edit in self.edits.items():
+            if key in SOURCE_KEYS or key in PLANT_KEYS or key in CALCULATED_KEYS: continue
+            value = edit.toPlainText() if isinstance(edit, QPlainTextEdit) else edit.text()
+            if not value: continue
+            self.edit_touched.add(key)
+            if isinstance(edit, QPlainTextEdit): edit.setPlainText('')
+            else: edit.setText('')
+        self.loading = False; self.recalculate(); self.update_field_origins(); self.changed()
+
+    def update_field_origins(self):
+        for key, edit in self.edits.items():
+            automatic = (key in CALCULATED_KEYS and key not in self.overrides) or (key in SOURCE_KEYS and key not in self.source_overrides)
+            if edit.property('autoPopulated') != automatic:
+                edit.setProperty('autoPopulated', automatic)
+                edit.style().unpolish(edit); edit.style().polish(edit); edit.update()
+            description = 'Mapped or calculated value.' if automatic else ''
+            if key in READ_ONLY_CALCULATED_KEYS: description += ' Calculated automatically and read-only.'
+            if key in CALCULATED_KEYS: description += ' ' + edit.toolTip()
+            edit.setAccessibleDescription(description.strip())
 
     def recalculate(self):
         if self.loading or not hasattr(self, 'stored_values'): return
@@ -564,26 +767,158 @@ class RequestForm(QWidget):
             if key not in self.overrides:
                 edit.setText(format(value, 'f') if value is not None else '')
                 edit.setPlaceholderText('Unavailable' if value is None else '')
-            edit.setToolTip(('Override · ' if key in self.overrides else 'Calculated · ') + reasons[key])
-            self.reset_buttons[key].setEnabled(getattr(self, 'editing', False) and key in self.overrides)
+            detail = ('Override · ' if key in self.overrides else 'Calculated · ') + reasons[key]
+            if key == 'additional_qty':
+                detail += f' Period: {start or "?"} to {end or "?"} (inclusive months). Forecast and pack size must use the same units; quantity rounds up to whole packs.'
+            edit.setToolTip(detail)
         self.loading = False
+        self.reset_button.setEnabled(getattr(self, 'editing', False))
+        self.update_field_origins()
 
-    def save(self):
-        current = self.values()
+    def _legacy_values(self, current):
         data = dict(self.stored_values)
         data['_calculation_overrides'] = list(self.overrides)
+        data['_source_overrides'] = sorted(self.source_overrides)
+        data['_source_origin_pending'] = sorted(self.legacy_source_pending - self.source_touched)
+        data['_contract_action'] = self.action_picker.currentData()
         for key in CALCULATED_KEYS:
             if key not in self.overrides: data.pop(key, None)
         for key, value in current.items():
             if key in CALCULATED_KEYS and key not in self.overrides: continue
             if key not in SOURCE_KEYS or key in data or value != self.saved_values.get(key, ''):
                 data[key] = value
-        self.page.settings.setValue(self.storage_key(self.code), json.dumps(data, ensure_ascii=False))
-        self.page.settings.sync()
-        if self.page.settings.status() != QSettings.Status.NoError:
-            self.status.setText('Could not save the request form.'); return False
-        self.stored_values = data; self.saved_values = current; self.saved_overrides = dict(self.overrides); self.dirty = False; self.status.setText('Request form saved.')
+        return data
+
+    def document_directory(self):
+        if self.document_path is not None:
+            return self.document_path.parent
+        saved = self.page.settings.value('request_forms/last_directory', '')
+        if isinstance(saved, str) and saved and Path(saved).is_dir():
+            return Path(saved)
+        documents = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        return Path(documents) if documents and Path(documents).is_dir() else Path.home()
+
+    def save_as(self):
+        safe_code = re.sub(r'[\s/\\:*?"<>|\x00-\x1f]+', '_', self.code.strip()).strip(' ._') or 'request'
+        suggested = self.document_path or self.document_directory() / f'{safe_code}_{self.action_picker.currentData()}_{date.today().isoformat()}.json'
+        path, _ = QFileDialog.getSaveFileName(self, 'Save request', str(suggested), 'JSON files (*.json *.JSON);;All files (*)')
+        if not path: return False
+        target = Path(path)
+        if target.suffix.lower() != '.json':
+            target = target.with_name(target.name + '.json')
+            if target.exists():
+                answer = QMessageBox.question(self, 'Replace request file?',
+                    f'{target} already exists. Replace it?',
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+                if answer != QMessageBox.StandardButton.Yes: return False
+        return self._save_to(target, True)
+
+    def save(self):
+        return self.save_as()
+
+    def _save_to(self, path, save_as):
+        current = self.values()
+        legacy = self._legacy_values(current)
+        data = dict(self.document_extra); data.update(legacy); data.update(current)
+        existing_snapshot = self.document_extra.get('stock_projection', data.get('stock_projection', {}))
+        if not isinstance(existing_snapshot, dict):
+            QMessageBox.warning(self, 'Could not save request', 'The existing stock_projection value is not an object. Preserve or rename it before saving.')
+            self.status.setText('Save failed: invalid stock_projection value.'); return False
+        matches = [values[2] for values, serial in self.page.validated_rows if f'{serial}-{values[1]}' == self.code]
+        stock = stock_projection_values({**self.stored_values, **current},
+                                        getattr(self.page, 'past_12_months_report', None),
+                                        getattr(self.page, 'past_12_months_path', ''),
+                                        matches[0] if len(matches) == 1 else '')
+        data.pop('stock_projection', None)
+        data = {'stock_projection': {**existing_snapshot, **stock}, **data}
+        for key in STOCK_KEYS:
+            if key not in ('stock_balance', 'net_soh'):
+                data.setdefault(key, '0' if key == 'ad_hoc_qty_adjustment' else '')
+        for _, fields in SECTIONS:
+            for key, _, _ in fields: data.setdefault(key, '')
+        data.update(_document_type='request_form', _version=1, _medication_code=self.code,
+                    _contract_action=self.action_picker.currentData(), _calculation_overrides=list(self.overrides),
+                    _forecast_model=self.model_picker.currentData() or '', final_code=self.final_codes)
+        changes = []
+        for key, value in current.items():
+            previous = self.saved_values.get(key, '')
+            if value != previous:
+                kind = 'calculated' if key in CALCULATED_KEYS and key not in self.overrides else 'user'
+                changes.append({'field': key, 'previous': previous, 'new': value, 'origin': kind})
+        previous_stock = self.document_extra.get('stock_projection')
+        for key, value in self.stored_values.items():
+            if key not in self.edits and not key.startswith('_') and value != self.saved_stored_values.get(key):
+                previous = previous_stock.get(key, self.saved_stored_values.get(key)) if key in STOCK_KEYS and isinstance(previous_stock, dict) else self.saved_stored_values.get(key)
+                changes.append({'field': key, 'previous': previous, 'new': value, 'origin': 'user'})
+        if isinstance(previous_stock, dict):
+            changed_fields = {change['field'] for change in changes}
+            for key, value in stock.items():
+                if key in previous_stock and value != previous_stock[key] and key not in changed_fields:
+                    origin = 'calculated' if key == 'net_soh' else 'mapped' if key in ('stock_balance', 'outstanding_po_sa') else 'user'
+                    changes.append({'field': f'stock_projection.{key}', 'previous': previous_stock[key], 'new': value, 'origin': origin})
+        for key, previous, value in (('_contract_action', self.saved_action, data['_contract_action']),
+                                     ('_calculation_overrides', list(self.saved_overrides), list(self.overrides)),
+                                     ('_source_overrides', sorted(self.saved_source_overrides), sorted(self.source_overrides)),
+                                     ('_forecast_model', self.saved_model, data['_forecast_model'])):
+            if previous != value: changes.append({'field': key, 'previous': previous, 'new': value, 'origin': 'user'})
+        data['_change_log'] = self.document_history + [{'timestamp': datetime.now(timezone.utc).isoformat(), 'changes': changes}]
+        try:
+            if not save_as or (self.document_path is not None and path.resolve() == self.document_path.resolve()):
+                if hashlib.sha256(path.read_bytes()).hexdigest() != self.document_digest:
+                    raise ValueError('The file has changed since it was opened. Choose a different filename to keep both versions.')
+            payload = (json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode('utf-8')
+            fd, tmp = tempfile.mkstemp(prefix='.' + path.name + '.', dir=path.parent)
+            try:
+                with os.fdopen(fd, 'wb') as stream:
+                    stream.write(payload); stream.flush(); os.fsync(stream.fileno())
+                os.replace(tmp, path)
+            finally:
+                if os.path.exists(tmp): os.unlink(tmp)
+        except (OSError, ValueError, TypeError) as exc:
+            self.status.setText('Save failed: ' + str(exc))
+            QMessageBox.warning(self, 'Could not save request', str(exc)); return False
+        self.page.settings.setValue(self.storage_key(self.code), json.dumps(legacy, ensure_ascii=False))
+        self.page.settings.setValue('request_forms/last_directory', str(path.parent)); self.page.settings.sync()
+        self.document_path = path; self.document_digest = hashlib.sha256(payload).hexdigest()
+        self.document_extra = data; self.document_history = data['_change_log']; self.filename.setText(str(path))
+        self.stored_values = legacy; self.saved_stored_values = dict(legacy); self.saved_values = current; self.saved_overrides = dict(self.overrides); self.saved_source_overrides = set(self.source_overrides); self.saved_action = self.action_picker.currentData(); self.saved_model = self.model_picker.currentData() or ''; self.dirty = False
+        self.legacy_source_pending.difference_update(self.source_touched); self.source_touched.clear()
+        self.status.setText('Request form saved.' if self.page.settings.status() == QSettings.Status.NoError else 'JSON saved; application settings could not be updated.')
         self.set_editing(False)
+        self.document_completed.emit('Request saved', path.name)
+        return True
+
+    def load_request(self):
+        path, _ = QFileDialog.getOpenFileName(self, 'Load request', str(self.document_directory()), 'JSON files (*.json *.JSON);;All files (*)')
+        if not path: return False
+        try:
+            raw = Path(path).read_bytes(); data = json.loads(raw, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f'Invalid JSON number: {value}')))
+            if not isinstance(data, dict) or not data: raise ValueError('Expected a non-empty JSON object containing request fields.')
+            if '_version' in data and (data.get('_document_type') != 'request_form' or type(data['_version']) is not int or data['_version'] != 1):
+                raise ValueError('Unsupported request document version or type.')
+            if '_version' not in data and not any(key in data for key in self.edits):
+                raise ValueError('This JSON does not contain recognized request fields.')
+            if data.get('_medication_code', self.code) != self.code:
+                raise ValueError('This request belongs to another medication. Open its forecast detail first.')
+            if data.get('_contract_action', 'extension') not in ('renewal', 'extension'):
+                raise ValueError('Invalid contract action.')
+            for key in ('_source_overrides', '_source_origin_pending'):
+                if key in data and (not isinstance(data[key], list) or not all(isinstance(value, str) for value in data[key])):
+                    raise ValueError('Invalid mapped field override information.')
+            if not isinstance(data.get('_change_log', []), list) or not isinstance(data.get('_calculation_overrides', []), list):
+                raise ValueError('Invalid change history or calculation overrides.')
+            if 'final_code' in data and (not isinstance(data['final_code'], (str, list)) or (isinstance(data['final_code'], list) and not all(isinstance(code, str) for code in data['final_code']))):
+                raise ValueError('Invalid final_code identifiers.')
+            if any(key in data and not isinstance(data[key], str) for key in self.edits):
+                raise ValueError('Request field values must be text.')
+        except (OSError, ValueError, TypeError, UnicodeError) as exc:
+            QMessageBox.warning(self, 'Could not load request', f'{exc}\nChoose a valid request JSON file.'); return False
+        if not self.confirm_leave(): return False
+        self.load(self.code, data, Path(path), hashlib.sha256(raw).hexdigest())
+        self.page.settings.setValue('request_forms/last_directory', str(Path(path).parent))
+        self.select_model()
+        self.status.setText('Request loaded.')
+        self.document_completed.emit('Request loaded', Path(path).name)
         return True
 
     def confirm_leave(self):

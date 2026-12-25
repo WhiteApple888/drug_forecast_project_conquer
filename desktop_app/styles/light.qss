@@ -184,9 +184,16 @@ QCalendarWidget#customStartCalendar QSpinBox { background: #ffffff; color: #2533
 QCalendarWidget#customStartCalendar QAbstractItemView { background: #ffffff; color: #253337; selection-background-color: #0d9275; selection-color: white; border: 0; outline: 0; }
 QCalendarWidget#customStartCalendar QTableView::item { padding: 0; border: 0; }
 QLineEdit#requestField, QPlainTextEdit#requestField { background: #ffffff; color: #253337; border: 1px solid #b9cbc5; border-radius: 6px; padding: 5px 8px; }
+QLineEdit#requestField[autoPopulated="true"], QPlainTextEdit#requestField[autoPopulated="true"] { background: #e7f4f1; border-color: #91c4b8; }
 QLineEdit#requestField:focus, QPlainTextEdit#requestField:focus { border: 2px solid #009d70; padding: 4px 7px; }
 QFrame#requestCard { background: #ffffff; border: 1px solid #d8e3df; border-radius: 10px; }
 QLabel#requestTableHeader { color: #526761; font-size: 11px; font-weight: 700; }
+QTabBar#contractActionSwitch { background: #eaf1ee; border: 1px solid #d3e2dc; border-radius: 9px; }
+QTabBar#contractActionSwitch::tab { background: transparent; color: #526761; border: 1px solid transparent; border-radius: 7px; margin: 3px 1px; padding: 5px 14px; font-weight: 600; }
+QTabBar#contractActionSwitch::tab:selected { background: #ffffff; color: #087b5c; border-color: #c9ded5; }
+QTabBar#contractActionSwitch::tab:hover:!selected { background: #dfeee7; }
+QTabBar#contractActionSwitch::tab:focus { border: 1px solid #009d70; }
+QTabBar#contractActionSwitch::tab:disabled { color: #81918c; }
 QTabWidget#renewalTabs::pane { border: 1px solid #d8e3df; border-radius: 10px; top: -1px; background: #ffffff; }
 QTabWidget#renewalTabs QTabBar::tab { background: #f2f6f4; color: #526761; border: 1px solid #d8e3df; border-radius: 8px; padding: 8px 18px; margin-right: 5px; margin-bottom: 5px; }
 QTabWidget#renewalTabs QTabBar::tab:selected { background: #e3f4ed; color: #087b5c; border-color: #8dcbb4; font-weight: 700; }
@@ -196,8 +203,9 @@ QScrollArea#requestPopoverScroll, QScrollArea#requestPopoverScroll > QWidget > Q
 QPushButton#requestBadge { background: #e9f6f1; color: #086b55; border: 1px solid #b7dcd0; border-radius: 10px; padding: 3px 8px; font-size: 12px; font-weight: 700; }
 QPushButton#requestBadge:hover { background: #d9f0e7; }
 QPushButton#requestBadge:focus { border: 2px solid #009d70; padding: 2px 7px; }
-QTableWidget#stockTable { background: #ffffff; border: 1px solid #d8e5df; border-radius: 10px; outline: 0; }
+QTableWidget#stockTable { background: #ffffff; selection-background-color: #ffffff; border: 1px solid #d8e5df; border-radius: 10px; outline: 0; }
 QTableWidget#stockTable QHeaderView::section { background: #f4f8f6; color: #526b62; border: 0; border-bottom: 1px solid #e3ede8; padding: 10px 12px; font-size: 11px; font-weight: 700; text-align: left; }
+QTableWidget#stockTable QHeaderView#stockProjectionHeader::section { padding-left: 21px; }
 QTableWidget#stockTable QHeaderView::section:first { border-top-left-radius: 9px; }
 QTableWidget#stockTable QHeaderView::section:last { border-top-right-radius: 9px; }
 QTableWidget#stockTable QLineEdit { background: #ffffff; color: #253337; border: 2px solid #15906d; border-radius: 9px; padding: 3px 9px; selection-background-color: #a5dfc9; }

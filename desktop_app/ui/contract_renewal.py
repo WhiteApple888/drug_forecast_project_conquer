@@ -1,9 +1,8 @@
 """Alerts table and focused, multi-panel forecast detail overlay."""
 from calendar import month_abbr
 import json
-import re
 from datetime import datetime, timezone
-from decimal import Decimal, DecimalException, localcontext
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
@@ -11,15 +10,16 @@ import pandas as pd
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
-from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QObject, QRunnable, QRectF, QSortFilterProxyModel, QSettings, QThreadPool, Qt, QTimer, Signal
+from PySide6.QtCore import QAbstractTableModel, QEasingCurve, QEvent, QModelIndex, QObject, QPropertyAnimation, QRunnable, QRectF, QSortFilterProxyModel, QSettings, QThreadPool, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QComboBox, QDialog, QDoubleSpinBox,
-    QCheckBox, QFileDialog, QFrame, QGridLayout, QHeaderView, QHBoxLayout, QLineEdit, QListView, QPushButton, QScrollArea, QLayout,
+    QCheckBox, QFileDialog, QFrame, QGraphicsOpacityEffect, QGridLayout, QHeaderView, QHBoxLayout, QLineEdit, QListView, QPushButton, QScrollArea, QLayout,
     QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTableView, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget, QSizePolicy, QMessageBox)
 
 from ..alerts import Medication, best_model, calculate, calculate_period, demand_state, sample_medications, valid, valid_consumption, months_for
 from ..alert_config import make_config, read_config, validate_config
 from ..alert_inputs import load_consumption, build_medications
+from ..renewal_consumption import STOCK_KEYS as STOCK_PROJECTION_KEYS, load_report, net_soh, stock_projection_values, summarize
 from ..widgets.chart import ForecastChart, HISTORY_COLOR, FORECAST_COLOR, _smooth
 from ..widgets.resize_handle import ChartResizeHandle
 from ..widgets.common import card, card_layout, label
@@ -27,28 +27,6 @@ from .fitting import FittingToast
 from .request_form import RequestForm
 
 MONTHS = tuple(month_abbr[i] for i in range(1, 13))
-
-
-def net_soh(values):
-    """Sum four signed quantities, treating blank entries as zero."""
-    if len(values) != 4: return None
-    numbers = []
-    for value in values:
-        value = value.strip()
-        if not value:
-            numbers.append(Decimal(0)); continue
-        if not re.fullmatch(r'[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?', value): return None
-        try:
-            numbers.append(Decimal(value.replace(',', '')))
-        except DecimalException:
-            return None
-    try:
-        with localcontext() as context:
-            context.prec = max(28, sum(len(n.as_tuple().digits) for n in numbers) + 2)
-            result = format(sum(numbers, Decimal(0)), 'f')
-        return result.rstrip('0').rstrip('.') if '.' in result else result
-    except DecimalException:
-        return None
 
 
 class LoadSignals(QObject):
@@ -61,7 +39,7 @@ class InputLoader(QRunnable):
 
     def run(self):
         try:
-            result = {'consumption': load_consumption, 'validated': load_validated}[self.kind](self.path)
+            result = {'consumption': load_consumption, 'validated': load_validated, 'past_12_months': load_report}[self.kind](self.path)
             self.signals.finished.emit(self.kind, self.path, result, '')
         except Exception as exc:
             self.signals.finished.emit(self.kind, self.path, None, str(exc))
@@ -442,8 +420,8 @@ class StockBadgeDelegate(QStyledItemDelegate):
         super().__init__(panel); self.panel = panel
 
     def paint(self, painter, option, index):
-        text = index.data(Qt.ItemDataRole.DisplayRole) or ('Enter value' if self.panel.stock_editing else 'Unavailable')
-        dark = self.panel.dark; editing = self.panel.stock_editing and index.column() != 4
+        dark = self.panel.dark; editing = self.panel.stock_editing and bool(index.flags() & Qt.ItemFlag.ItemIsEditable)
+        text = index.data(Qt.ItemDataRole.DisplayRole) or ('Enter value' if editing else '-')
         background = ('#273f37' if dark else '#e7f5ef') if editing else ('#303b38' if dark else '#edf2f0')
         foreground = ('#b4ead7' if dark else '#146e56') if editing else ('#c1d0ca' if dark else '#526b62')
         border = ('#64c9a4' if dark else '#158b69') if editing and option.state & QStyle.StateFlag.State_HasFocus else ('#416b5b' if dark else '#b5ddcc') if editing else background
@@ -470,7 +448,8 @@ class AlertPanel(QFrame):
     remove_requested = Signal(object)
     model_selected = Signal(str, str)
     stock_saved = Signal()
-    STOCK_KEYS = ('stock_balance', 'excluded_soh', 'outstanding_po_sa', 'ad_hoc_qty_adjustment', 'net_soh', 'start_date', 'out_stock', 'projection_until')
+    STOCK_KEYS = STOCK_PROJECTION_KEYS
+    READ_ONLY_STOCK_KEYS = frozenset(('stock_balance', 'outstanding_po_sa', 'net_soh'))
     def __init__(self, page, medication, dark, *, comparison=True):
         super().__init__(); self.page = page; self.dark = dark
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
@@ -523,9 +502,29 @@ class AlertPanel(QFrame):
         delegate.closeEditor.connect(lambda *_: self.update_net_soh())
         self.stock_table.verticalHeader().setDefaultSectionSize(48)
         self.stock_table.horizontalHeader().setMinimumSectionSize(145)
+        self.stock_table.horizontalHeader().setObjectName('stockProjectionHeader')
+        self.stock_table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.stock_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.stock_table.horizontalHeader().setStretchLastSection(True)
-        self.stock_table.setFixedHeight(116); box.addWidget(self.stock_table)
+        self.stock_table.setFixedHeight(116)
+        stock_row = QHBoxLayout(); stock_row.setSpacing(12); stock_row.addWidget(self.stock_table, 1)
+        average_column = QVBoxLayout(); average_column.setSpacing(4)
+        self.average_table = QTableWidget(2, 2); self.average_table.setObjectName('stockTable')
+        self.average_table.setAccessibleName('Average monthly consumption')
+        self.average_table.setHorizontalHeaderLabels(('Consumption', 'Monthly average'))
+        self.average_table.verticalHeader().hide(); self.average_table.setShowGrid(False)
+        self.average_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.average_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.average_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.average_table.verticalHeader().setDefaultSectionSize(32)
+        self.average_table.setFixedHeight(116); self.average_table.setMinimumWidth(240); self.average_table.setMaximumWidth(320)
+        for row, count in enumerate((6, 12)):
+            self.average_table.setItem(row, 0, QTableWidgetItem(f'Latest {count} months'))
+            self.average_table.setItem(row, 1, QTableWidgetItem('-'))
+        self.average_status = label('', 'muted', True)
+        self.average_status.setMaximumWidth(320); self.average_status.setTextFormat(Qt.TextFormat.PlainText)
+        average_column.addWidget(self.average_table); average_column.addWidget(self.average_status)
+        stock_row.addLayout(average_column); box.addLayout(stock_row)
         self.picker.currentIndexChanged.connect(self.select_medication)
         self.model.currentIndexChanged.connect(self.select_model)
         self.select_medication()
@@ -571,13 +570,25 @@ class AlertPanel(QFrame):
                 if not isinstance(data, dict): data = {}
             except (ValueError, TypeError):
                 data = {}
+        matches = [values[2] for values, serial in self.page.validated_rows if f'{serial}-{values[1]}' == self.medication.code]
+        report = summarize(getattr(self.page, 'past_12_months_report', None), matches[0] if len(matches) == 1 else '')
+        issues = []
+        for row, count in enumerate((6, 12)):
+            value, _, reason = report['averages'].get(count, (None, '', report['reason']))
+            item = self.average_table.item(row, 1)
+            item.setText(f'{Decimal(value):.2f}' if value is not None else '-')
+            item.setToolTip(reason)
+            if reason and reason not in issues: issues.append(reason)
+        self.average_status.setText(' '.join(issues))
+        stock_values = stock_projection_values(data, getattr(self.page, 'past_12_months_report', None),
+                                               getattr(self.page, 'past_12_months_path', ''),
+                                               matches[0] if len(matches) == 1 else '')
         for col, key in enumerate(self.STOCK_KEYS):
-            value = '' if key == 'net_soh' else data.get(key, '0' if key == 'ad_hoc_qty_adjustment' else '')
-            value = value if isinstance(value, str) else ''
-            item = QTableWidgetItem(value if value.strip() else 'Unavailable')
+            value = '' if key == 'net_soh' else stock_values[key]
+            item = QTableWidgetItem(value if value.strip() else '-')
             item.setData(Qt.ItemDataRole.UserRole, value)
             item.setToolTip(value if value.strip() else 'No value entered')
-            if key == 'net_soh': item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            if key in self.READ_ONLY_STOCK_KEYS: item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.stock_table.setItem(0, col, item)
         self.update_net_soh()
 
@@ -586,8 +597,8 @@ class AlertPanel(QFrame):
         if any(item is None for item in items): return
         values = [item.text() if self.stock_editing else item.data(Qt.ItemDataRole.UserRole) for item in items[:4]]
         if edited_column is not None: values[edited_column] = edited_text
-        result = net_soh(values)
-        items[4].setText(result if result is not None else 'Unavailable')
+        result = net_soh(values) if items[0].data(Qt.ItemDataRole.UserRole) else None
+        items[4].setText(result if result is not None else '-')
         items[4].setToolTip('Sum of the first four signed quantities; blank values count as zero.' if result is not None else 'Enter valid numbers in the first four columns.')
 
     def set_stock_editing(self, editing):
@@ -600,17 +611,17 @@ class AlertPanel(QFrame):
     def begin_stock_edit(self):
         self.set_stock_editing(True)
         for col in range(len(self.STOCK_KEYS)):
-            if self.STOCK_KEYS[col] != 'net_soh':
+            if self.STOCK_KEYS[col] not in self.READ_ONLY_STOCK_KEYS:
                 item = self.stock_table.item(0, col); item.setText(item.data(Qt.ItemDataRole.UserRole))
         self.update_net_soh()
-        self.stock_table.setFocus(); self.stock_table.setCurrentCell(0, 0)
+        self.stock_table.setFocus(); self.stock_table.setCurrentCell(0, 1)
 
     def cancel_stock_edit(self):
         self.set_stock_editing(False); self.refresh_stock_table(); self.stock_edit.setFocus()
 
     def stock_changes(self):
         return {key: item.text() for col, key in enumerate(self.STOCK_KEYS)
-                if key != 'net_soh' and (item := self.stock_table.item(0, col)).text() != item.data(Qt.ItemDataRole.UserRole)}
+                if key not in self.READ_ONLY_STOCK_KEYS and (item := self.stock_table.item(0, col)).text() != item.data(Qt.ItemDataRole.UserRole)}
 
     def save_stock(self):
         self.stock_table.clearFocus()
@@ -627,7 +638,7 @@ class AlertPanel(QFrame):
                 QMessageBox.warning(self, 'Could not save', 'Stock and projection changes could not be saved.'); return False
             if form.code == self.medication.code:
                 form.stored_values.update(changes)
-                form.recalculate()
+                form.recalculate(); form.changed()
         self.set_stock_editing(False); self.refresh_stock_table(); self.stock_saved.emit(); self.stock_edit.setFocus(); return True
 
     def confirm_stock_leave(self):
@@ -646,7 +657,7 @@ class AlertPanel(QFrame):
     def reset_range(self):
         if self.range_from.count():
             self.range_from.blockSignals(True); self.range_to.blockSignals(True)
-            self.range_from.setCurrentIndex(0); self.range_to.setCurrentIndex(self.range_to.count()-1)
+            self.range_from.setCurrentIndex(max(0, self.range_from.count()-48)); self.range_to.setCurrentIndex(self.range_to.count()-1)
             self.range_from.blockSignals(False); self.range_to.blockSignals(False); self.refresh_chart()
 
     def refresh_chart(self, *_):
@@ -708,6 +719,8 @@ class AlertsOverlay(QDialog):
         self.surface = QFrame(); self.surface.setObjectName('alertsSurface'); box = QVBoxLayout(self.surface)
         box.setContentsMargins(22, 20, 22, 20); box.setSpacing(12)
         heading = QHBoxLayout(); heading.addWidget(label('Compare forecasts' if comparison else 'Forecast detail', 'pageTitle'), 1)
+        self.load_request_button = QPushButton('Load request'); self.load_request_button.setObjectName('historyButton'); self.load_request_button.clicked.connect(self.load_request)
+        heading.addWidget(self.load_request_button)
         self.maximize_button = QPushButton(); self.maximize_button.setObjectName('comparisonMaximize'); self.maximize_button.clicked.connect(self.toggle_maximize); self.set_maximized(False); heading.addWidget(self.maximize_button)
         close = QPushButton('Close'); close.setObjectName('comparisonClose'); close.clicked.connect(self.reject); heading.addWidget(close); box.addLayout(heading)
         self.tabs = QTabWidget(); self.tabs.setObjectName('renewalTabs'); box.addWidget(self.tabs, 1)
@@ -722,14 +735,44 @@ class AlertsOverlay(QDialog):
         else:
             self.compare_button = QPushButton('Compare panels'); self.compare_button.clicked.connect(lambda: self.compare_requested.emit(self.panels[0].medication.code)); actions.addWidget(self.compare_button)
         actions.addStretch(); graph_layout.addLayout(actions)
+        self.request_toast = None
         self.request_form = RequestForm(page, medication, comparison)
+        self.request_form.document_completed.connect(self.show_request_toast)
         self.request_form.model_selected.connect(self.request_model_changed)
         self.request_form.picker.currentIndexChanged.connect(self.refresh_stock_tables)
         self.tabs.addTab(graph, 'Graph'); self.tabs.addTab(self.request_form, 'Request Form')
         outer.addStretch(); outer.addWidget(self.surface, 0, Qt.AlignmentFlag.AlignHCenter); outer.addStretch(); self.add_panel(medication); self._resize_surface()
 
+    def load_request(self):
+        if all(panel.confirm_stock_leave() for panel in self.panels) and self.request_form.load_request():
+            self.refresh_stock_tables(); self.tabs.setCurrentWidget(self.request_form)
+
+    def show_request_toast(self, title, filename):
+        if self.request_toast is not None:
+            self.request_toast.hide(); self.request_toast.deleteLater()
+        toast = FittingToast(self.surface, '', 1); self.request_toast = toast
+        toast.destroyed.connect(lambda: setattr(self, 'request_toast', None) if self.request_toast is toast else None)
+        toast.setFixedWidth(min(360, max(1, self.surface.width() - 36)))
+        toast.title.setText(title); toast.message.setTextFormat(Qt.TextFormat.PlainText); toast.message.setText(filename)
+        toast.detail.setText('Request form'); toast.stop.hide(); toast.progress.hide()
+        toast.setAccessibleName(f'{title}: {filename}')
+        toast.adjustSize(); self._position_request_toast(); toast.show(); toast.raise_()
+        effect = QGraphicsOpacityEffect(toast); toast.setGraphicsEffect(effect)
+        animation = QPropertyAnimation(effect, b'opacity', toast); toast.entrance_animation = animation
+        animation.setDuration(180); animation.setStartValue(0.0); animation.setEndValue(1.0)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic); animation.start()
+        toast.timer.start(4500)
+
+    def _position_request_toast(self):
+        if self.request_toast is not None:
+            toast = self.request_toast
+            toast.move(max(0, self.surface.width() - toast.width() - 18), max(0, self.surface.height() - toast.height() - 18))
+
     def _resize_surface(self):
         self.surface.setFixedSize(max(1, self.width() if self.maximized else min(1100, self.width() - 48)), max(1, self.height() if self.maximized else min(800, self.height() - 48)))
+        if hasattr(self, 'request_toast') and self.request_toast is not None:
+            self.request_toast.setFixedWidth(min(360, max(1, self.surface.width() - 36)))
+            self.request_toast.adjustSize(); self._position_request_toast()
 
     def set_maximized(self, maximized):
         self.maximized = maximized
@@ -821,7 +864,7 @@ class FileSelectionOverlay(QDialog):
         close = QPushButton('Close'); close.clicked.connect(self.reject); heading.addWidget(close); box.addLayout(heading)
         box.addWidget(label('Choose a replacement file. Your current file stays in use if validation fails.', 'muted', True))
         self.labels = {}; self.buttons = []
-        for kind, title in (('consumption', 'Latest consumption history'), ('validated', 'Validated source data')):
+        for kind, title in (('consumption', 'Latest consumption history'), ('validated', 'Validated source data'), ('past_12_months', 'Past 12 mths Consumption report')):
             card_frame = QFrame(); card_frame.setObjectName('alertsFileCard'); content = QVBoxLayout(card_frame)
             content.setContentsMargins(16, 14, 16, 14); content.setSpacing(8)
             content.addWidget(label(title, 'sectionTitle'))
@@ -836,7 +879,7 @@ class FileSelectionOverlay(QDialog):
 
     def update_files(self):
         for kind, field in self.labels.items():
-            path = {'consumption': self.page.consumption_path, 'validated': self.page.validated_path}[kind]
+            path = {'consumption': self.page.consumption_path, 'validated': self.page.validated_path, 'past_12_months': self.page.past_12_months_path}[kind]
             field.setText(Path(path).name if path else 'No file selected'); field.setToolTip(path)
 
     def eventFilter(self, watched, event):
@@ -962,7 +1005,7 @@ class ContractRenewalPage(QWidget):
         except (ValueError, TypeError):
             self.default_threshold = 20
             self.settings_warning = 'Saved default threshold is invalid; using 20%.'
-        self.validated_path = ''; self.validated_rows = []; self.consumption_path = ''; self.consumption = None; self.forecast_results = {}; self.workers = set(); self.toast = None
+        self.validated_path = ''; self.validated_rows = []; self.consumption_path = ''; self.consumption = None; self.past_12_months_path = ''; self.past_12_months_report = None; self.forecast_results = {}; self.workers = set(); self.toast = None
         self.by_code = {m.code: m for m in self.medications}; self.selections = {}; self.overlay = None; self.files_overlay = None; self.dark = False
         try:
             saved_comparison = json.loads(self.settings.value('comparison_panels', '{}'))
@@ -995,7 +1038,8 @@ class ContractRenewalPage(QWidget):
         self.file_labels = {}; self.file_buttons = []; self.file_cards = {}
         self.file_cards_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight); self.file_cards_layout.setSpacing(12)
         for kind, title, description in (('consumption', 'Latest consumption history', 'Monthly consumption to compare with the forecast.'),
-                                         ('validated', 'Validated source data', 'Workbook containing the validated medication list.')):
+                                         ('validated', 'Validated source data', 'Workbook containing the validated medication list.'),
+                                         ('past_12_months', 'Past 12 mths Consumption report', 'Workbook containing current stock on hand and remaining contract balance.')):
             panel = QFrame(); panel.setObjectName('alertsFileCard'); self.file_cards[kind] = panel
             panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
             content = QVBoxLayout(panel); content.setContentsMargins(18, 16, 18, 16); content.setSpacing(8)
@@ -1027,7 +1071,7 @@ class ContractRenewalPage(QWidget):
         self.toolbar_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight); self.toolbar_layout.setContentsMargins(0, 0, 0, 0); self.toolbar_layout.setSpacing(8)
         self.toolbar_layout.addWidget(self.filters_widget); self.toolbar_layout.addStretch(); self.toolbar_layout.addWidget(self.controls_widget)
         layout.addLayout(self.toolbar_layout)
-        self.message = label('Select both files to continue.', 'muted', True); self.message.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum); layout.addWidget(self.message)
+        self.message = label('Select all three files to continue.', 'muted', True); self.message.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum); layout.addWidget(self.message)
         frame = card(); self.table_frame = frame; fl = card_layout(frame, 0, 0); self.table = AlertsTable(); self.table.setObjectName('alertsTable'); self.table.setShowGrid(False); self.table.setItemDelegate(AlertCellDelegate(self.table)); self.model = RenewalModel(self.table); self.proxy = RenewalProxy(self.table); self.proxy.setSourceModel(self.model); self.table.setModel(self.proxy)
         self.table.setAccessibleName('Contract renewal medication table'); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); self.table.verticalHeader().hide(); self.table.verticalHeader().setDefaultSectionSize(48)
@@ -1053,7 +1097,7 @@ class ContractRenewalPage(QWidget):
         self.reselect.setFocus()
 
     def choose_file(self, kind, parent=None):
-        path, _ = QFileDialog.getOpenFileName(parent or self, 'Select file', '', 'Excel workbook (*.xlsx)' if kind == 'validated' else 'Data files (*.csv *.xlsx *.xls)')
+        path, _ = QFileDialog.getOpenFileName(parent or self, 'Select file', '', 'Excel workbook (*.xlsx)' if kind in ('validated', 'past_12_months') else 'Data files (*.csv *.xlsx *.xls)')
         if not path: return
         worker = InputLoader(kind, path); self.workers.add(worker)
         for button in self.file_buttons: button.setEnabled(False)
@@ -1075,10 +1119,15 @@ class ContractRenewalPage(QWidget):
             self.show_toast('File could not be loaded', error); return
         if kind == 'validated': self.validated_path = path; self.validated_rows = result
         elif kind == 'consumption': self.consumption_path = path; self.consumption = result
+        elif kind == 'past_12_months': self.past_12_months_path = path; self.past_12_months_report = result
         else: raise ValueError(f'Unknown input kind: {kind}')
         self.file_labels[kind].setText(Path(path).name)
         self.file_labels[kind].setToolTip(path)
-        self.rebuild_data()
+        if kind == 'past_12_months':
+            if self.overlay:
+                self.overlay.refresh_stock_tables()
+            self.refresh()
+        else: self.rebuild_data()
         if self.files_overlay:
             self.files_overlay.update_files(); self.files_overlay.status.setText(f'{Path(path).name} is ready.')
         self.show_toast('File ready', f'{Path(path).name} validated.')
@@ -1207,11 +1256,11 @@ class ContractRenewalPage(QWidget):
         self.proxy.query = value; self.proxy.setFilterFixedString(value); self.update_message()
 
     def refresh(self, *_):
-        ready = bool(self.validated_path)
-        self.files.setVisible(not (self.validated_path and self.consumption_path))
+        ready = bool(self.validated_path and self.consumption_path and self.past_12_months_path)
+        self.files.setVisible(not ready)
         for widget in (self.controls_widget, self.filters_widget, self.table_frame): widget.setVisible(ready)
         if not ready:
-            self.model.set_rows([]); self.message.setText('Select validated source data to view medications.'); return
+            self.model.set_rows([]); self.message.setText('Select all three files to view medications.'); return
         rows = []
         for index, (values, serial) in enumerate(self.validated_rows):
             key = f'{serial}-{values[1]}'
@@ -1226,7 +1275,7 @@ class ContractRenewalPage(QWidget):
         self.model.set_rows(rows); self.update_message()
 
     def update_message(self):
-        if not self.validated_path: return
+        if not (self.validated_path and self.consumption_path and self.past_12_months_path): return
         count = self.proxy.rowCount()
         self.message.setText(f'{count} medication(s) shown · Select a row for details.' if count else 'No medications match the current filters.')
         self.message.show()

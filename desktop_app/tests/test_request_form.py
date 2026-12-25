@@ -20,6 +20,18 @@ class RequestFormTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def setUp(self):
+        import itertools
+        self.document_directory = tempfile.TemporaryDirectory()
+        counter = itertools.count()
+        self.save_dialog = patch('desktop_app.ui.request_form.QFileDialog.getSaveFileName',
+            side_effect=lambda *args, **kwargs: (str(Path(self.document_directory.name) / f'{next(counter)}.json'), ''))
+        self.save_dialog.start()
+
+    def tearDown(self):
+        self.save_dialog.stop()
+        self.document_directory.cleanup()
+
     def test_uom_override_reopening_and_stale_source_result(self):
         from types import SimpleNamespace
         from desktop_app.ui.request_form import RequestForm
@@ -78,40 +90,51 @@ class RequestFormTests(unittest.TestCase):
             settings = QSettings(str(Path(directory) / 'settings.ini'), QSettings.Format.IniFormat)
             page = ContractRenewalPage(settings=settings)
             page.resize(1000, 700); page.show()
-            rows = [(('A', 'First', '', '', '', '', '', '', '', ''), '1'),
-                    (('B', 'Second', '', '', '', '', '', '', '', ''), '2')]
+            rows = [(('A', 'First', '001', '', '', '', '', '', '', ''), '1'),
+                    (('B', 'Second', '002', '', '', '', '', '', '', '', ''), '2')]
+            from decimal import Decimal
+            months = tuple(range(24309, 24321))
+            page.past_12_months_path = 'report.xlsx'
+            page.past_12_months_report = {'months': months, 'records': {'001': {'stock': Decimal(100), 'po': Decimal(14), 'months': {m: Decimal(0) for m in months}, 'bad': set()}}}
             page.file_loaded(None, 'validated', 'source.xlsx', rows, '')
+            page.file_loaded(None, 'consumption', 'actual.csv', {}, '')
+            page.file_loaded(None, 'past_12_months', 'report.xlsx', page.past_12_months_report, '')
             page.open_row(page.proxy.index(0, 0)); self.app.processEvents()
             overlay = page.overlay; form = overlay.request_form
             table = overlay.panels[0].stock_table
             self.assertEqual(table.columnCount(), 8)
             self.assertEqual([table.horizontalHeaderItem(i).text() for i in range(8)], ['Current Stock on Hand (SOH)', 'Qty (minus from SOH)', 'Outstanding PO&SA', 'Ad-hoc Qty Adjustment (+/-)', 'Net SOH', 'Start Date', 'Out of Stock By', 'Projection Until'])
-            self.assertEqual(table.item(0, 0).text(), 'Unavailable')
+            self.assertEqual(table.item(0, 0).text(), '100')
+            self.assertEqual(table.item(0, 1).text(), '0')
+            self.assertEqual([table.item(0, col).text() for col in (5, 6, 7)], ['-', '-', '-'])
             self.assertEqual(table.item(0, 3).text(), '0')
-            self.assertEqual(table.item(0, 4).text(), '0')
+            self.assertEqual(table.item(0, 4).text(), '114')
             self.assertEqual(table.editTriggers(), table.EditTrigger.NoEditTriggers)
-            settings.setValue(form.storage_key(form.code), json.dumps({'pp2027': 'existing', 'sourcing': 'saved guidance', 'manager': 'saved approval', 'mpp_msp': 'old', 'excluded_soh': '42', 'out_stock': 'Dec 2027', 'projection_until': 'Jan 2028', 'sa_value': '500', 'latest_award': 'Award', 'legal_status': 'Active', 'term_contract_qty_to_raise': '12', 'contract_balance_qty': '33', 'contract_number': 'C-123', 'original_qty': '1000', 'previous_qty': '250', 'ich_mrp': 'legacy'}))
+            settings.setValue(form.storage_key(form.code), json.dumps({'pp2027': 'existing', 'sourcing': 'saved guidance', 'manager': 'saved approval', 'mpp_msp': 'old', 'excluded_soh': '42', 'out_stock': 'Dec 2027', 'projection_until': 'Jan 2028', 'sa_value': '500', 'latest_award': 'Award', 'legal_status': 'Active', 'term_contract_qty_to_raise': '12', 'contract_balance_qty': '33', 'contract_number': 'C-123', 'original_qty': '1000', 'previous_qty': '250', 'ich_mrp': 'legacy', 'ata_amount': 'legacy amount'}))
             form.load(form.code); overlay.refresh_stock_tables()
             self.assertEqual([table.item(0, col).text() for col in (1, 6, 7)], ['42', 'Dec 2027', 'Jan 2028'])
             panel = overlay.panels[0]; panel.begin_stock_edit()
             self.assertFalse(table.item(0, 4).flags() & Qt.ItemFlag.ItemIsEditable)
-            table.item(0, 0).setText('100'); table.item(0, 6).setText('Feb 2028'); table.item(0, 2).setText('12'); table.item(0, 3).setText('-25'); table.item(0, 5).setText('Jan 2028')
-            self.assertEqual(table.item(0, 4).text(), '129')
+            self.assertFalse(table.item(0, 0).flags() & Qt.ItemFlag.ItemIsEditable)
+            self.assertFalse(table.item(0, 2).flags() & Qt.ItemFlag.ItemIsEditable)
+            self.assertTrue(table.item(0, 3).flags() & Qt.ItemFlag.ItemIsEditable)
+            table.item(0, 6).setText('Feb 2028'); table.item(0, 3).setText('-25'); table.item(0, 5).setText('Jan 2028')
+            self.assertEqual(table.item(0, 4).text(), '131')
             with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Cancel):
                 self.assertFalse(panel.confirm_stock_leave())
             self.assertTrue(panel.save_stock())
-            self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['stock_balance'], '100')
+            self.assertNotIn('stock_balance', json.loads(settings.value(form.storage_key(form.code))))
             self.assertNotIn('net_soh', json.loads(settings.value(form.storage_key(form.code))))
-            self.assertEqual(table.item(0, 2).text(), '12')
+            self.assertEqual(table.item(0, 2).text(), '14')
             self.assertEqual(form.stored_values['out_stock'], 'Feb 2028')
-            panel.begin_stock_edit(); table.item(0, 2).setText('invalid'); self.assertEqual(table.item(0, 4).text(), 'Unavailable'); panel.cancel_stock_edit()
-            self.assertEqual(table.item(0, 2).text(), '12')
-            self.assertEqual(table.item(0, 4).text(), '129')
-            panel.begin_stock_edit(); table.setCurrentCell(0, 2); table.setFocus()
-            table.editItem(table.item(0, 2)); self.app.processEvents()
+            panel.begin_stock_edit(); table.item(0, 3).setText('invalid'); self.assertEqual(table.item(0, 4).text(), '-'); panel.cancel_stock_edit()
+            self.assertEqual(table.item(0, 2).text(), '14')
+            self.assertEqual(table.item(0, 4).text(), '131')
+            panel.begin_stock_edit(); table.setCurrentCell(0, 3); table.setFocus()
+            table.editItem(table.item(0, 3)); self.app.processEvents()
             editor = table.findChild(QLineEdit); self.assertIsNotNone(editor)
             QTest.keyClick(editor, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-            QTest.keyClicks(editor, '14'); self.assertEqual(table.item(0, 4).text(), '131')
+            QTest.keyClicks(editor, '-25'); self.assertEqual(table.item(0, 4).text(), '131')
             table.itemDelegate().commitData.emit(editor)
             table.itemDelegate().closeEditor.emit(editor)
             self.assertTrue(panel.save_stock()); self.assertEqual(table.item(0, 2).text(), '14')
@@ -121,7 +144,8 @@ class RequestFormTests(unittest.TestCase):
             self.assertNotIn('out_stock', form.edits)
             self.assertTrue(form.content.cards[1].isAncestorOf(form.edits['sa_value']))
             self.assertTrue(form.content.cards[2].isAncestorOf(form.edits['latest_award']))
-            self.assertEqual(form.edits['sa_value'].text(), '500')
+            self.assertEqual(form.edits['sa_value'].text(), '')
+            self.assertEqual(form.edits['sa_value'].placeholderText(), 'Unavailable')
             self.assertEqual([form.edits[key].text() for key in ('contract_number', 'original_qty', 'previous_qty')], ['C-123', '1000', '250'])
             self.assertEqual(form.edits['latest_award'].toPlainText(), 'Award')
             self.assertEqual(form.edits['legal_status'].toPlainText(), 'Active')
@@ -132,13 +156,20 @@ class RequestFormTests(unittest.TestCase):
             form.edits['mpp_msp'].setPlainText('updated')
             form.edits['additional_qty'].setText('123.45')
             form.edits['ata_new_value'].setText('manual value')
-            form.edits['ata_amount'].setPlainText('Approval amount')
+            form.edits['purchaser'].setPlainText('Purchaser projection')
+            form.edits['pharmacist'].setPlainText('Pharmacist approval')
             form.edits['buyer'].setPlainText('First line\nSecond line')
             self.assertTrue(form.dirty)
             self.assertTrue(form.save()); self.assertFalse(form.dirty)
+            document = json.loads(form.document_path.read_text())
+            self.assertEqual(document['stock_projection'], {
+                'stock_balance': '100', 'excluded_soh': '42', 'outstanding_po_sa': '14',
+                'ad_hoc_qty_adjustment': '-25', 'net_soh': '131', 'start_date': 'Jan 2028',
+                'out_stock': 'Feb 2028', 'projection_until': 'Jan 2028'})
             self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['pp2027'], 'existing')
             self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['sourcing'], 'saved guidance')
             self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['manager'], 'saved approval')
+            self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['ata_amount'], 'legacy amount')
             self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['term_contract_qty_to_raise'], '12')
             self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['contract_balance_qty'], '33')
             self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['projection_until'], 'Jan 2028')
@@ -154,7 +185,8 @@ class RequestFormTests(unittest.TestCase):
             self.assertEqual(form.edits['drug_master_remarks'].toPlainText(), 'Drug note')
             self.assertEqual(form.edits['additional_qty'].text(), '123.45')
             self.assertEqual(form.edits['ata_new_value'].text(), 'manual value')
-            self.assertEqual(form.edits['ata_amount'].toPlainText(), 'Approval amount')
+            self.assertEqual(form.edits['purchaser'].toPlainText(), 'Purchaser projection')
+            self.assertEqual(form.edits['pharmacist'].toPlainText(), 'Pharmacist approval')
             self.assertEqual(form.edits['contract_number'].text(), 'C-123')
             self.assertIn('legacy', form.content.plant_saved.text())
             from PySide6.QtWidgets import QAbstractItemView
@@ -170,6 +202,8 @@ class RequestFormTests(unittest.TestCase):
             self.app.processEvents(); page.close()
             page2 = ContractRenewalPage(settings=QSettings(str(Path(directory) / 'settings.ini'), QSettings.Format.IniFormat))
             page2.file_loaded(None, 'validated', 'source.xlsx', rows, '')
+            page2.file_loaded(None, 'consumption', 'actual.csv', {}, '')
+            page2.file_loaded(None, 'past_12_months', 'report.xlsx', {'months': (), 'records': {}}, '')
             page2.open_row(page2.proxy.index(0, 0)); self.app.processEvents()
             self.assertEqual(page2.overlay.request_form.edits['additional_qty'].text(), '123.45')
             page2.overlay.reject(); page2.close()
@@ -243,13 +277,14 @@ class RequestFormTests(unittest.TestCase):
                     QTest.keyClick(resize_handle, Qt.Key.Key_Down)
                     self.assertEqual(form.edits[key].height(), before + 16)
                 self.assertFalse(form.dirty)
-                field = form.edits['buyer']; handle = section.handles['buyer']
+                field = form.edits['general_remarks']; handle = section.handles['general_remarks']
                 paragraph = 'A long paragraph with words to wrap. ' * 30 + '\nSecond line.'
                 field.setPlainText(paragraph); form.saved_values = form.values(); form.dirty = False
                 self.assertTrue(field.isReadOnly())
                 self.assertEqual(field.lineWrapMode(), QPlainTextEdit.LineWrapMode.WidgetWidth)
                 self.app.processEvents()
-                self.assertGreater(field.verticalScrollBar().maximum(), 0)
+                self.assertEqual(field.verticalScrollBarPolicy(), Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+                self.assertIs(handle.parentWidget(), field)
                 start = field.height(); local = QPointF(handle.rect().center()); origin = QPointF(handle.mapToGlobal(local.toPoint()))
                 press = QMouseEvent(QMouseEvent.Type.MouseButtonPress, local, origin, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
                 move = QMouseEvent(QMouseEvent.Type.MouseMove, local + QPointF(0, 90), origin + QPointF(0, 90), Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
@@ -270,12 +305,52 @@ class RequestFormTests(unittest.TestCase):
                 for width in (1000, 500):
                     content.resize(width, 1200); self.app.processEvents()
                     section = content.cards[2]
-                    section.handles['buyer'].resize_field(250); self.app.processEvents()
+                    section.handles['general_remarks'].resize_field(250); self.app.processEvents()
                     self.assertEqual(section.columns, 2 if width == 1000 else 1)
                     positions = [item.geometry() for item in section.items]
                     for i, first in enumerate(positions):
                         for second in positions[i + 1:]: self.assertFalse(first.intersects(second))
                 content.close()
+
+    def test_action_switch_preserves_values_and_compact_remark_expands(self):
+        from types import SimpleNamespace
+        from desktop_app.ui.request_form import RequestForm
+        with tempfile.TemporaryDirectory() as directory:
+            medication = SimpleNamespace(code='1-First', name='First')
+            settings = QSettings(str(Path(directory) / 'settings.ini'), QSettings.Format.IniFormat)
+            page = SimpleNamespace(settings=settings, validated_path='source.xlsx', by_code={medication.code: medication},
+                validated_rows=[(('A', 'First', '001'), '1')])
+            with patch('desktop_app.ui.request_form.QThreadPool.globalInstance'):
+                form = RequestForm(page, medication); form.resize(1000, 850); form.show(); self.app.processEvents()
+                self.assertEqual(form.action_picker.currentData(), 'renewal')
+                form.action_picker.setCurrentIndex(1)
+                form.edit_button.click()
+                form.edits['ata_new_value'].setText('321')
+                form.edits['vendor'].setText('Vendor')
+                form.action_picker.setFocus(); QTest.keyClick(form.action_picker, Qt.Key.Key_Home); self.app.processEvents()
+                self.assertEqual(form.action_picker.currentData(), 'renewal')
+                self.assertFalse(form.content.cards[3].isVisible())
+                self.assertIs(form.content.column_layouts[0].itemAt(0).widget(), form.content.cards[0])
+                self.assertIs(form.content.column_layouts[1].itemAt(0).widget(), form.content.cards[1])
+                form.content.resize(500, 1200); self.app.processEvents()
+                self.assertEqual(form.content.columns, 1)
+                self.assertFalse(form.content.cards[3].isVisible())
+                self.assertEqual(form.edits['ata_new_value'].text(), '321')
+                self.assertTrue(form.save())
+                saved = json.loads(settings.value(form.storage_key(form.code)))
+                self.assertEqual((saved['_contract_action'], saved['ata_new_value'], saved['vendor']), ('renewal', '321', 'Vendor'))
+                form.load(form.code); self.app.processEvents()
+                self.assertEqual(form.action_picker.currentData(), 'renewal')
+                form.edit_button.click(); form.action_picker.setCurrentIndex(1); self.app.processEvents()
+                self.assertTrue(form.content.cards[3].isVisible())
+                self.assertEqual(form.edits['ata_new_value'].text(), '321')
+                remark = form.edits['buyer']; value = 'Long source remark. ' * 20
+                remark.setPlainText(value); handle = form.content.cards[2].handles['buyer']
+                self.app.processEvents(); before = remark.height()
+                handle.setFocus(); QTest.keyClick(handle, Qt.Key.Key_Down)
+                self.assertEqual(remark.height(), before + 16); self.assertEqual(remark.toPlainText(), value)
+                self.assertEqual(remark.verticalScrollBarPolicy(), Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+                form.close()
 
     def test_sections_reflow_at_narrow_width(self):
         from desktop_app.ui.request_form import FormSection
@@ -293,9 +368,17 @@ class RequestFormTests(unittest.TestCase):
         self.assertEqual(content.columns, 2)
         self.assertEqual(content.cards[2].width(), content.width() - 4)
         self.assertEqual(content.cards[2].columns, 2)
-        self.assertEqual(len(content.cards), 4)
-        for key in ('contract_number', 'original_qty', 'previous_qty', 'ata_new_value', 'allowance', 'ata_amount', 'ata_letter', 'purchaser', 'pharmacist'):
+        self.assertEqual(len(content.cards), 5)
+        for key in ('contract_number', 'original_qty', 'previous_qty', 'ata_new_value', 'allowance', 'ata_letter'):
             self.assertTrue(content.cards[3].isAncestorOf(edits[key]))
+        for key in ('purchaser', 'pharmacist'):
+            self.assertTrue(content.cards[4].isAncestorOf(edits[key]))
+        self.assertNotIn('ata_amount', edits)
+        from PySide6.QtWidgets import QLabel
+        headings = [child.text() for card in content.cards for child in card.findChildren(QLabel)]
+        self.assertEqual(headings.count('ATA VALUE FOR ADDITIONAL QUANTITY'), 1)
+        self.assertIn('APPROVAL', headings)
+        self.assertNotIn('APPROVAL DETAILS', headings)
         self.assertIs(content.column_layouts[0].itemAt(0).widget(), content.cards[0])
         self.assertIs(content.column_layouts[0].itemAt(1).widget(), content.cards[1])
         contract_grid = content.cards[3].layout().itemAt(1).layout()
@@ -323,6 +406,11 @@ class RequestFormTests(unittest.TestCase):
             QTest.keyClick(popup.badge, Qt.Key.Key_Space); self.app.processEvents()
             self.assertTrue(popup.isVisible())
             self.assertTrue(self.app.primaryScreen().availableGeometry().contains(popup.geometry()))
+            if popup is content.rules_popover:
+                labels = [popup.body_box.itemAt(i).widget() for i in range(3)]
+                self.assertTrue(all(labels[i + 1].y() - labels[i].geometry().bottom() <= 6 for i in range(2)))
+                self.assertEqual(popup.scroll.verticalScrollBar().maximum(), 0)
+                self.assertEqual(popup.scroll.horizontalScrollBar().maximum(), 0)
             if popup is content.plant_popover:
                 content.set_plant_rows({'ICH': [('001', {'mrp': 'ND'})]})
                 self.assertIs(content.plant_table.window(), popup)

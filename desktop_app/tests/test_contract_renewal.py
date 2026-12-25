@@ -27,6 +27,7 @@ def test_renewal_navigation_and_controls(tmp_path):
         page.file_loaded(None, 'consumption', str(actual), load_consumption(actual), '')
     alerts.file_loaded(None, 'contract', 'contract.csv', None, '')
     renewal.file_loaded(None, 'validated', 'preparation.xlsx', [(('A', 'First', '', '', '12', '2026', '100', '', '', ''), '1')], '')
+    renewal.file_loaded(None, 'past_12_months', 'report.xlsx', {'months': (), 'records': {}}, '')
     assert renewal.model.index(0, 6).data() == '100'
     assert renewal.model.rows[0][2]['percentage'] == 20
     window.nav[6].click()
