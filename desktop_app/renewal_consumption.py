@@ -139,6 +139,7 @@ def stock_projection_values(data, report, report_path, final_code):
     values = {key: data.get(key, '0' if key == 'ad_hoc_qty_adjustment' else '') for key in STOCK_KEYS}
     values = {key: value if isinstance(value, str) else '' for key, value in values.items()}
     if not values['excluded_soh'].strip(): values['excluded_soh'] = '0'
+    if not values['start_date'].strip(): values['start_date'] = date.today().isoformat()
     values['stock_balance'] = summary['stock'] or ''
     values['outstanding_po_sa'] = summary['po'] or ''
     revision = (report or {}).get('revision', report_path)
@@ -147,3 +148,61 @@ def stock_projection_values(data, report, report_path, final_code):
         values['outstanding_po_sa'] = override if isinstance(override, str) else ''
     values['net_soh'] = (net_soh([values[key] for key in STOCK_KEYS[:4]]) or '') if values['stock_balance'] else ''
     return values
+
+
+def forecast_period(model):
+    """Return the represented forecast span, including invalid populated values."""
+    if model is None: return None
+    populated = sorted(y * 12 + i for y, values in model.years.items()
+                       for i, value in enumerate(values[:12]) if value is not None)
+    bounds = getattr(model, 'forecast_bounds', None)
+    if bounds: first, last = bounds
+    elif populated:
+        first, last = populated[0], populated[-1]
+        if getattr(model, 'horizon', None): last = max(last, first + model.horizon - 1)
+    else: return None
+    from calendar import monthrange
+    y, m = divmod(first, 12); first_date = date(y, m + 1, 1)
+    y, m = divmod(last, 12); last_date = date(y, m + 1, monthrange(y, m + 1)[1])
+    return first_date, last_date
+
+
+def project_stockout(model, start_text, stock):
+    """Return (date, message). Zero at day's end is attributed to that day."""
+    from calendar import monthrange
+    from fractions import Fraction
+    from datetime import timedelta
+    period = forecast_period(model)
+    if not period: return None, 'Projection unavailable: forecast period is unavailable.'
+    if not str(start_text or '').strip(): return None, 'Enter a Start Date to calculate the projection.'
+    try: start = date.fromisoformat(str(start_text).strip())
+    except ValueError: return None, 'Enter a valid Start Date (YYYY-MM-DD).'
+    if not period[0] <= start <= period[1]:
+        return None, f'Start Date must be between {period[0].isoformat()} and {period[1].isoformat()}.'
+    try:
+        amount = Decimal(str(stock).replace(',', ''))
+        if not amount.is_finite(): raise ValueError
+    except (InvalidOperation, ValueError): return None, 'Projection unavailable: Net SOH is invalid or unavailable.'
+    if amount <= 0: return start, ''
+    remaining = Fraction(amount)
+    first = start.year * 12 + start.month - 1
+    last = period[1].year * 12 + period[1].month - 1
+    for n in range(first, last + 1):
+        year, index = divmod(n, 12); values = model.years.get(year, ())
+        raw = values[index] if index < len(values) else None
+        try:
+            if raw is None or isinstance(raw, bool): raise ValueError
+            value = Decimal(str(raw))
+            if not value.is_finite() or value < 0: raise ValueError
+        except (InvalidOperation, ValueError):
+            return None, f'Projection unavailable: forecast missing or invalid for {month_abbr[index + 1]} {year}.'
+        days = monthrange(year, index + 1)[1]
+        current = start if n == first else date(year, index + 1, 1)
+        daily = Fraction(value) / days
+        available = days - current.day + 1
+        if daily and remaining <= daily * available:
+            ratio = remaining / daily
+            elapsed = (ratio.numerator + ratio.denominator - 1) // ratio.denominator
+            return current + timedelta(days=elapsed - 1), ''
+        remaining -= daily * available
+    return None, 'No stockout within forecast period.'

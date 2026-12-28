@@ -10,16 +10,16 @@ import pandas as pd
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
-from PySide6.QtCore import QAbstractTableModel, QEasingCurve, QEvent, QModelIndex, QObject, QPropertyAnimation, QRunnable, QRectF, QSortFilterProxyModel, QSettings, QThreadPool, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPalette, QPen
-from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QComboBox, QDialog, QDoubleSpinBox,
-    QCheckBox, QFileDialog, QFrame, QGraphicsOpacityEffect, QGridLayout, QHeaderView, QHBoxLayout, QLineEdit, QListView, QPushButton, QScrollArea, QLayout,
-    QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTableView, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget, QSizePolicy, QMessageBox)
+from PySide6.QtCore import QAbstractTableModel, QDate, QEasingCurve, QEvent, QModelIndex, QObject, QPropertyAnimation, QRunnable, QRectF, QSortFilterProxyModel, QSettings, QThreadPool, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPalette, QPen, QTextCharFormat
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QCalendarWidget, QComboBox, QDialog, QDoubleSpinBox,
+    QCheckBox, QDateEdit, QFileDialog, QFrame, QGraphicsOpacityEffect, QGridLayout, QHeaderView, QHBoxLayout, QLineEdit, QListView, QPushButton, QScrollArea, QLayout,
+    QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTableView, QTableWidget, QTableWidgetItem, QTabWidget, QToolButton, QVBoxLayout, QWidget, QSizePolicy, QMessageBox)
 
 from ..alerts import Medication, best_model, calculate, calculate_period, demand_state, sample_medications, valid, valid_consumption, months_for
 from ..alert_config import make_config, read_config, validate_config
 from ..alert_inputs import load_consumption, build_medications
-from ..renewal_consumption import STOCK_KEYS as STOCK_PROJECTION_KEYS, load_report, net_soh, stock_projection_values, summarize
+from ..renewal_consumption import STOCK_KEYS as STOCK_PROJECTION_KEYS, load_report, net_soh, stock_projection_values, summarize, project_stockout, forecast_period
 from ..widgets.chart import ForecastChart, HISTORY_COLOR, FORECAST_COLOR, _smooth
 from ..widgets.resize_handle import ChartResizeHandle
 from ..widgets.common import card, card_layout, label, GroupedNumberEdit, group_number, ungroup_number
@@ -414,6 +414,56 @@ class AlertChart(QWidget):
         self.canvas.draw_idle()
 
 
+class StockDateEdit(QDateEdit):
+    """A compact calendar editor with immediate keyboard interaction."""
+    def __init__(self, parent=None, *, dark=False):
+        super().__init__(parent)
+        self.setObjectName('stockStartDate')
+        self.setCalendarPopup(True)
+        self.setDisplayFormat('yyyy-MM-dd')
+        self.setKeyboardTracking(True)
+        self.setAccessibleName('Start Date')
+        calendar = self.calendarWidget()
+        calendar.setObjectName('customStartCalendar')
+        calendar.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+        calendar.setHorizontalHeaderFormat(QCalendarWidget.HorizontalHeaderFormat.ShortDayNames)
+        calendar.setMinimumSize(320, 270)
+        weekend = QTextCharFormat(); weekend.setForeground(QColor('#a8c7bb' if dark else '#68877b'))
+        calendar.setWeekdayTextFormat(Qt.DayOfWeek.Saturday, weekend)
+        calendar.setWeekdayTextFormat(Qt.DayOfWeek.Sunday, weekend)
+        assets = Path(__file__).resolve().parents[1] / 'assets'
+        for name, icon in (('qt_calendar_prevmonth', 'calendar-left.svg'), ('qt_calendar_nextmonth', 'calendar-right.svg')):
+            button = calendar.findChild(QToolButton, name)
+            if button:
+                button.setArrowType(Qt.ArrowType.NoArrow); button.setIcon(QIcon(str(assets / icon)))
+        self._pointer_open = False
+        self._calendar_opacity = QGraphicsOpacityEffect(calendar)
+        self._calendar_opacity.setOpacity(1.0)
+        calendar.setGraphicsEffect(self._calendar_opacity)
+        self._calendar_animation = QPropertyAnimation(self._calendar_opacity, b'opacity', self)
+        self._calendar_animation.setDuration(150)
+        self._calendar_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        calendar.installEventFilter(self)
+
+    def mousePressEvent(self, event):
+        self._pointer_open = True
+        try: super().mousePressEvent(event)
+        finally: self._pointer_open = False
+
+    def eventFilter(self, watched, event):
+        if watched is self.calendarWidget() and event.type() == QEvent.Type.Show:
+            self._calendar_animation.stop()
+            # Qt disables this effect when desktop animation is disabled.
+            if self._pointer_open and QApplication.isEffectEnabled(Qt.UIEffect.UI_AnimateCombo):
+                self._calendar_opacity.setOpacity(0.85)
+                self._calendar_animation.setStartValue(0.85)
+                self._calendar_animation.setEndValue(1.0)
+                self._calendar_animation.start()
+            else:
+                self._calendar_opacity.setOpacity(1.0)
+        return super().eventFilter(watched, event)
+
+
 class StockBadgeDelegate(QStyledItemDelegate):
     """Draw values as compact badges while retaining native table editing."""
     def __init__(self, panel):
@@ -430,14 +480,36 @@ class StockBadgeDelegate(QStyledItemDelegate):
         badge = QRectF(rect.x(), rect.y(), max(0, width), rect.height())
         painter.save(); painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QPen(QColor(border), 1)); painter.setBrush(QColor(background)); painter.drawRoundedRect(badge.adjusted(.5, .5, -.5, -.5), 10, 10)
-        painter.setFont(option.font); painter.setPen(QColor(foreground))
+        font = option.font
+        if index.column() == 6 and index.data(Qt.ItemDataRole.DisplayRole) not in ('-', '—', ''):
+            font.setBold(True); foreground = '#a8e9ce' if dark else '#075e46'
+        painter.setFont(font); painter.setPen(QColor(foreground))
         painter.drawText(badge.adjusted(12, 0, -12, 0), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), option.fontMetrics.elidedText(text, Qt.TextElideMode.ElideRight, max(0, int(width - 24))))
         painter.restore()
 
     def updateEditorGeometry(self, editor, option, index):
         editor.setGeometry(option.rect.adjusted(9, 6, -9, -6))
 
+    def setEditorData(self, editor, index):
+        if isinstance(editor, QDateEdit): return
+        super().setEditorData(editor, index)
+
+    def setModelData(self, editor, model, index):
+        if isinstance(editor, QDateEdit):
+            model.setData(index, editor.date().toString('yyyy-MM-dd')); return
+        super().setModelData(editor, model, index)
+
     def createEditor(self, parent, option, index):
+        if index.column() == 5:
+            editor = StockDateEdit(parent, dark=self.panel.dark)
+            period = forecast_period(self.panel.page.selected_model(self.panel.medication))
+            existing = QDate.fromString(index.data(Qt.ItemDataRole.EditRole) or '', 'yyyy-MM-dd')
+            initial = existing if existing.isValid() else QDate.currentDate()
+            if period:
+                editor.setAccessibleDescription(f'Valid forecast range: {period[0].isoformat()} to {period[1].isoformat()}. Enter a date or open the calendar.')
+            editor.setDate(initial)
+            editor.dateChanged.connect(lambda value: self.panel.update_projection(value.toString('yyyy-MM-dd')))
+            return editor
         editor = GroupedNumberEdit(parent) if index.column() in (1, 3) else super().createEditor(parent, option, index)
         if editor is not None and index.column() < 4:
             editor.textChanged.connect(lambda text: self.panel.update_net_soh(index.column(), editor.text()))
@@ -449,7 +521,7 @@ class AlertPanel(QFrame):
     model_selected = Signal(str, str)
     stock_saved = Signal()
     STOCK_KEYS = STOCK_PROJECTION_KEYS
-    READ_ONLY_STOCK_KEYS = frozenset(('stock_balance', 'outstanding_po_sa', 'net_soh'))
+    READ_ONLY_STOCK_KEYS = frozenset(('stock_balance', 'outstanding_po_sa', 'net_soh', 'out_stock'))
     def __init__(self, page, medication, dark, *, comparison=True):
         super().__init__(); self.page = page; self.dark = dark
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
@@ -498,7 +570,7 @@ class AlertPanel(QFrame):
         self.stock_table.verticalHeader().hide(); self.stock_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.stock_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.stock_table.setShowGrid(False); delegate = StockBadgeDelegate(self); self.stock_table.setItemDelegate(delegate)
-        self.stock_table.itemChanged.connect(lambda item: self.update_net_soh() if item.column() < 4 else None)
+        self.stock_table.itemChanged.connect(lambda item: self.update_net_soh() if item.column() < 4 else self.update_projection() if item.column() == 5 else None)
         delegate.closeEditor.connect(lambda *_: self.update_net_soh())
         self.stock_table.verticalHeader().setDefaultSectionSize(48)
         self.stock_table.horizontalHeader().setMinimumSectionSize(145)
@@ -525,6 +597,9 @@ class AlertPanel(QFrame):
         self.average_status.setMaximumWidth(320); self.average_status.setTextFormat(Qt.TextFormat.PlainText)
         average_column.addWidget(self.average_table); average_column.addWidget(self.average_status)
         stock_row.addLayout(average_column); box.addLayout(stock_row)
+        self.projection_message = label('', 'muted', True); self.projection_message.setMinimumHeight(30)
+        self.projection_message.setAccessibleName('Stock projection status'); box.addWidget(self.projection_message)
+        self.stock_table.setToolTip('Forecast consumption is spread evenly across each calendar month. Net SOH includes outstanding PO&SA, assumed available from Start Date. Stock reaching zero at the end of a day is reported on that day. The Request Form includes whole months from stockout through Projection Until.')
         self.picker.currentIndexChanged.connect(self.select_medication)
         self.model.currentIndexChanged.connect(self.select_model)
         self.select_medication()
@@ -580,6 +655,7 @@ class AlertPanel(QFrame):
             item.setToolTip(reason)
             if reason and reason not in issues: issues.append(reason)
         self.average_status.setText(' '.join(issues))
+        self._default_start_date = not str(data.get('start_date') or '').strip()
         stock_values = stock_projection_values(data, getattr(self.page, 'past_12_months_report', None),
                                                getattr(self.page, 'past_12_months_path', ''),
                                                matches[0] if len(matches) == 1 else '')
@@ -600,6 +676,25 @@ class AlertPanel(QFrame):
         result = net_soh(values) if items[0].data(Qt.ItemDataRole.UserRole) else None
         items[4].setText(group_number(result) if result is not None else '-')
         items[4].setToolTip('Sum of the first four signed quantities; blank values count as zero.' if result is not None else 'Enter valid numbers in the first four columns.')
+        self.update_projection(stock=result)
+
+    def update_projection(self, start=None, stock=None):
+        if not hasattr(self, 'projection_message') or not self.stock_table.item(0, 6): return
+        start_item = self.stock_table.item(0, 5)
+        if start_item is None: return
+        if start is None: start = start_item.text() if self.stock_editing else start_item.data(Qt.ItemDataRole.UserRole)
+        if stock is None: stock = ungroup_number(self.stock_table.item(0, 4).text())
+        model = self.page.selected_model(self.medication)
+        projected, message = project_stockout(model, start, stock)
+        item = self.stock_table.item(0, 6)
+        item.setText(projected.isoformat() if projected else '-')
+        item.setToolTip('Read-only projected stockout date. ' + (message or 'Stock reaches zero on this date.'))
+        item.setData(Qt.ItemDataRole.AccessibleTextRole, 'Projected stockout: ' + (projected.isoformat() if projected else message))
+        period = forecast_period(model)
+        hint = f'Valid Start Date: {period[0].isoformat()} to {period[1].isoformat()}.' if period else 'Forecast period unavailable.'
+        start_item.setToolTip(hint + ' Enter a date or use the calendar picker.')
+        self.projection_message.setText(hint + ('  ' + message if message else '  Projected stockout date shown above.'))
+        self.projection_message.setAccessibleDescription(self.projection_message.text())
 
     def set_stock_editing(self, editing):
         self.stock_editing = editing; self.picker.setEnabled(not editing)
@@ -632,6 +727,15 @@ class AlertPanel(QFrame):
     def save_stock(self):
         self.stock_table.clearFocus()
         changes = self.stock_changes(); form = self.request_form
+        start = self.stock_table.item(0, 5).text().strip()
+        _, issue = project_stockout(self.page.selected_model(self.medication), start, ungroup_number(self.stock_table.item(0, 4).text()))
+        invalid_date = start and (issue.startswith('Enter a valid') or issue.startswith('Start Date must') or issue == 'Projection unavailable: forecast period is unavailable.')
+        if invalid_date and ('start_date' in changes or not self._default_start_date):
+            self.projection_message.setText(issue); self.stock_table.setFocus(); self.stock_table.setCurrentCell(0, 5); return False
+        if net_soh([self.stock_table.item(0, i).text() for i in range(4)]) is None or (start and self.stock_table.item(0, 4).text() == '-' and not self._default_start_date):
+            self.projection_message.setText('Enter valid stock quantities before saving.'); return False
+        if self._default_start_date and not invalid_date:
+            changes['start_date'] = start
         if changes:
             try:
                 data = json.loads(self.page.settings.value(form.storage_key(self.medication.code), '{}'))
@@ -687,6 +791,7 @@ class AlertPanel(QFrame):
     def refresh(self):
         model = self.page.selected_model(self.medication)
         result = self.page.result_for(self.medication, model); self._result = result
+        self.update_projection()
         matched = ', '.join(f'{MONTHS[result["months"][i][1]]} {result["months"][i][0]}' for i in result['matched']) or 'None'
         self.status.setText(self.page.model_description(self.medication) + f'\nCompared months: {matched} · Threshold: ±{result["threshold"]:g}% · {result["state"]}')
         self.total.setText(qty(result['annual']) if result['annual'] is not None else '—')
@@ -824,6 +929,7 @@ class AlertsOverlay(QDialog):
 
     def refresh_stock_tables(self, *_):
         for panel in self.panels: panel.refresh_stock_table()
+        self.request_form.recalculate()
 
     def remove_panel(self, panel):
         if not panel.confirm_stock_leave(): return

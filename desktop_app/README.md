@@ -161,3 +161,5 @@ Net SOH continue to use the current report and calculation. Each successful
 save appends a UTC timestamp and field changes with previous and new values;
 changes are marked as user edits or recalculations. Earlier entries remain in
 the document. The history can be inspected in any text editor.
+
+When no Start Date has been saved, Stock & Projection defaults to today. If today is outside the forecast period, choose a date in the shown range to calculate a projection. The Stock & Projection Start Date must fall within the selected model's full forecast period, independent of the chart range. Monthly forecasts are spread evenly over their actual calendar days, starting on that date. Net SOH retains outstanding PO&SA and assumes it is available from Start Date. Stock reaching exactly zero at the end of a day is reported as running out on that day. The Request Form uses the resulting date and includes the entire stockout and Projection Until months in its quantity calculation.

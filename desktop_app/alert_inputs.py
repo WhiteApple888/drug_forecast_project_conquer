@@ -108,7 +108,8 @@ def build_medications(consumption, forecast_results):
                 validation_period = (str(start.date()), str(end.date())) if not pd.isna(start) and not pd.isna(end) and start <= end else None
             except (KeyError, TypeError, ValueError):
                 validation_period = None
-            models.setdefault(key, []).append(ForecastModel(model_id, rmse, _years(months), validation_period, len(data['dates']) or None))
+            bounds = (min(m.year * 12 + m.month - 1 for m in months), max(m.year * 12 + m.month - 1 for m in months)) if months else None
+            models.setdefault(key, []).append(ForecastModel(model_id, rmse, _years(months), validation_period, len(data['dates']) or None, bounds))
     return tuple(Medication(key, key, None, _years(consumption.get(key, {})), tuple(models.get(key, ())),
                             _years(consumption.get(key, {})))
                  for key in sorted(set(consumption) | set(models)))

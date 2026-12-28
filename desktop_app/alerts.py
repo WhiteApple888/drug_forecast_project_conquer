@@ -13,6 +13,7 @@ class ForecastModel:
     years: dict
     validation_period: tuple | None = None
     horizon: int | None = None
+    forecast_bounds: tuple[int, int] | None = None  # inclusive month indices
 
 
 @dataclass(frozen=True)

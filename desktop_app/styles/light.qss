@@ -220,3 +220,12 @@ QPushButton#stockEdit:focus { border: 2px solid #009d70; padding: 5px 13px; }
 QPushButton#stockSave { background: #0d9275; color: white; border: 1px solid #0d9275; border-radius: 9px; padding: 6px 14px; font-weight: 700; }
 QPushButton#stockSave:hover { background: #087d65; }
 QPushButton#stockSave:focus { border: 2px solid #075e4c; padding: 5px 13px; }
+/* Stock projection date editor */
+QDateEdit#stockStartDate { background: #ffffff; color: #253337; border: 1px solid #b5d8cb; border-radius: 9px; padding: 2px 2px 2px 8px; selection-background-color: #a5dfc9; selection-color: #123d32; }
+QDateEdit#stockStartDate:hover { background: #f5fbf8; border-color: #77bba3; }
+QDateEdit#stockStartDate:focus { background: #ffffff; border: 2px solid #15906d; padding-left: 7px; }
+QDateEdit#stockStartDate::drop-down { subcontrol-origin: padding; subcontrol-position: right center; width: 25px; border: 0; border-radius: 6px; background: transparent; }
+QDateEdit#stockStartDate::drop-down:hover { background: #e3f4ec; }
+QDateEdit#stockStartDate::drop-down:pressed { background: #cceadd; }
+QDateEdit#stockStartDate::down-arrow { image: url(__ASSETS__/chevron-down.svg); width: 14px; height: 14px; }
+QTableWidget#stockTable QDateEdit#stockStartDate QLineEdit { background: transparent; color: #253337; border: 0; padding: 0; selection-background-color: #a5dfc9; selection-color: #123d32; }

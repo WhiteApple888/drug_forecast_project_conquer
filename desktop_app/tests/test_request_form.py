@@ -3,15 +3,16 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 import json
 import tempfile
+from datetime import date
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QAbstractAnimation, QEvent, QSettings, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLineEdit, QMessageBox
 
-from desktop_app.ui.contract_renewal import ContractRenewalPage
+from desktop_app.ui.contract_renewal import ContractRenewalPage, StockDateEdit
 from desktop_app.ui.request_form import SECTIONS
 
 
@@ -31,6 +32,24 @@ class RequestFormTests(unittest.TestCase):
     def tearDown(self):
         self.save_dialog.stop()
         self.document_directory.cleanup()
+
+    def test_calendar_animation_respects_input_and_system_preference(self):
+        editor = StockDateEdit()
+        show = QEvent(QEvent.Type.Show)
+        with patch.object(QApplication, 'isEffectEnabled', return_value=True):
+            editor._pointer_open = True
+            editor.eventFilter(editor.calendarWidget(), show)
+            self.assertEqual(editor._calendar_animation.state(), QAbstractAnimation.State.Running)
+            editor._pointer_open = False
+            editor.eventFilter(editor.calendarWidget(), show)
+            self.assertEqual(editor._calendar_animation.state(), QAbstractAnimation.State.Stopped)
+            self.assertEqual(editor._calendar_opacity.opacity(), 1.0)
+        with patch.object(QApplication, 'isEffectEnabled', return_value=False):
+            editor._pointer_open = True
+            editor.eventFilter(editor.calendarWidget(), show)
+            self.assertEqual(editor._calendar_animation.state(), QAbstractAnimation.State.Stopped)
+            self.assertEqual(editor._calendar_opacity.opacity(), 1.0)
+        editor.deleteLater()
 
     def test_uom_override_reopening_and_stale_source_result(self):
         from types import SimpleNamespace
@@ -111,7 +130,56 @@ class RequestFormTests(unittest.TestCase):
             data = json.loads(settings.value(panel.request_form.storage_key(panel.medication.code)))
             self.assertEqual(data['ad_hoc_qty_adjustment'], '-12345.5')
             self.assertEqual(table.item(0, 3).text(), '-12,345.5')
-            self.assertEqual([table.item(0, col).text() for col in (5, 6, 7)], ['-', '-', '-'])
+            self.assertEqual([table.item(0, col).text() for col in (5, 6, 7)], [date.today().isoformat(), '-', '-'])
+            with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Discard):
+                page.overlay.reject()
+            page.close()
+
+    def test_projection_updates_table_and_request_form(self):
+        from dataclasses import replace
+        from decimal import Decimal
+        from desktop_app.alerts import ForecastModel
+        with tempfile.TemporaryDirectory() as directory, patch('desktop_app.ui.request_form.QThreadPool.globalInstance'):
+            settings = QSettings(str(Path(directory) / 'settings.ini'), QSettings.Format.IniFormat)
+            page = ContractRenewalPage(settings=settings)
+            rows = [(('A', 'First', '001', '', '', '', '', '', '', ''), '1')]
+            months = tuple(range(24309, 24321))
+            report = {'months': months, 'records': {'001': {'stock': Decimal(10), 'po': Decimal(5), 'months': {m: Decimal(0) for m in months}, 'bad': set()}}}
+            page.file_loaded(None, 'validated', 'source.xlsx', rows, '')
+            page.file_loaded(None, 'consumption', 'actual.csv', {}, '')
+            page.file_loaded(None, 'past_12_months', 'report.xlsx', report, '')
+            page.open_row(page.proxy.index(0, 0)); self.app.processEvents()
+            panel = page.overlay.panels[0]; form = page.overlay.request_form
+            model = ForecastModel('test', 1, {2024: [31, 29]}, ('a', 'b'), 2)
+            other = ForecastModel('other', 2, {2024: [62, 58]}, ('a', 'b'), 2)
+            medication = replace(panel.medication, models=(model, other))
+            page.by_code[medication.code] = medication; panel.medication = medication
+            panel.refresh(); panel.refresh_stock_table()
+            self.assertEqual(panel.stock_table.item(0, 5).text(), date.today().isoformat())
+            self.assertIn('Start Date must be between', panel.projection_message.text())
+            panel.begin_stock_edit()
+            panel.stock_table.editItem(panel.stock_table.item(0, 5)); self.app.processEvents()
+            editor = panel.stock_table.findChild(StockDateEdit)
+            self.assertIsNotNone(editor)
+            self.assertEqual(editor.date().toString('yyyy-MM-dd'), date.today().isoformat())
+            self.assertEqual(editor.calendarWidget().objectName(), 'customStartCalendar')
+            self.assertIn('2024-01-01', editor.accessibleDescription())
+            panel.stock_table.itemDelegate().closeEditor.emit(editor)
+            panel.stock_table.item(0, 5).setText('2024-01-20')
+            self.assertEqual(panel.stock_table.item(0, 6).text(), '2024-02-03')
+            panel.stock_table.item(0, 3).setText('-5')
+            self.assertEqual(panel.stock_table.item(0, 6).text(), '2024-01-29')
+            self.assertTrue(panel.save_stock())
+            self.assertIn('2024-01-29', form.calculation_detail.text())
+            page.overlay.model_changed(medication.code, 'other')
+            self.assertEqual(panel.stock_table.item(0, 6).text(), '2024-01-24')
+            self.assertIn('2024-01-24', form.calculation_detail.text())
+            page.overlay.model_changed(medication.code, 'test')
+            panel.begin_stock_edit(); panel.stock_table.item(0, 5).setText('2025-01-01')
+            self.assertFalse(panel.save_stock())
+            self.assertEqual(panel.stock_table.item(0, 6).text(), '-')
+            panel.cancel_stock_edit()
+            self.assertEqual(panel.stock_table.item(0, 6).text(), '2024-01-29')
             with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Discard):
                 page.overlay.reject()
             page.close()
@@ -137,19 +205,20 @@ class RequestFormTests(unittest.TestCase):
             self.assertEqual([table.horizontalHeaderItem(i).text() for i in range(8)], ['Current Stock on Hand (SOH)', 'Qty (minus from SOH)', 'Outstanding PO&SA', 'Ad-hoc Qty Adjustment (+/-)', 'Net SOH', 'Start Date', 'Out of Stock By', 'Projection Until'])
             self.assertEqual(table.item(0, 0).text(), '100')
             self.assertEqual(table.item(0, 1).text(), '0')
-            self.assertEqual([table.item(0, col).text() for col in (5, 6, 7)], ['-', '-', '-'])
+            self.assertEqual([table.item(0, col).text() for col in (5, 6, 7)], [date.today().isoformat(), '-', '-'])
             self.assertEqual(table.item(0, 3).text(), '0')
             self.assertEqual(table.item(0, 4).text(), '114')
             self.assertEqual(table.editTriggers(), table.EditTrigger.NoEditTriggers)
             settings.setValue(form.storage_key(form.code), json.dumps({'pp2027': 'existing', 'sourcing': 'saved guidance', 'manager': 'saved approval', 'mpp_msp': 'old', 'excluded_soh': '42', 'out_stock': 'Dec 2027', 'projection_until': 'Jan 2028', 'sa_value': '500', 'latest_award': 'Award', 'legal_status': 'Active', 'term_contract_qty_to_raise': '12', 'contract_balance_qty': '33', 'contract_number': 'C-123', 'original_qty': '1000', 'previous_qty': '250', 'ich_mrp': 'legacy', 'ata_amount': 'legacy amount'}))
             form.load(form.code); overlay.refresh_stock_tables()
-            self.assertEqual([table.item(0, col).text() for col in (1, 6, 7)], ['42', 'Dec 2027', 'Jan 2028'])
+            self.assertEqual([table.item(0, col).text() for col in (1, 6, 7)], ['42', '-', 'Jan 2028'])
             panel = overlay.panels[0]; panel.begin_stock_edit()
             self.assertFalse(table.item(0, 4).flags() & Qt.ItemFlag.ItemIsEditable)
             self.assertFalse(table.item(0, 0).flags() & Qt.ItemFlag.ItemIsEditable)
             self.assertFalse(table.item(0, 2).flags() & Qt.ItemFlag.ItemIsEditable)
             self.assertTrue(table.item(0, 3).flags() & Qt.ItemFlag.ItemIsEditable)
-            table.item(0, 6).setText('Feb 2028'); table.item(0, 3).setText('-25'); table.item(0, 5).setText('Jan 2028')
+            self.assertFalse(table.item(0, 6).flags() & Qt.ItemFlag.ItemIsEditable)
+            table.item(0, 3).setText('-25')
             self.assertEqual(table.item(0, 4).text(), '131')
             with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Cancel):
                 self.assertFalse(panel.confirm_stock_leave())
@@ -157,7 +226,7 @@ class RequestFormTests(unittest.TestCase):
             self.assertNotIn('stock_balance', json.loads(settings.value(form.storage_key(form.code))))
             self.assertNotIn('net_soh', json.loads(settings.value(form.storage_key(form.code))))
             self.assertEqual(table.item(0, 2).text(), '14')
-            self.assertEqual(form.stored_values['out_stock'], 'Feb 2028')
+            self.assertEqual(form.stored_values['out_stock'], 'Dec 2027')
             panel.begin_stock_edit(); table.item(0, 3).setText('invalid'); self.assertEqual(table.item(0, 4).text(), '-'); panel.cancel_stock_edit()
             self.assertEqual(table.item(0, 2).text(), '14')
             self.assertEqual(table.item(0, 4).text(), '131')
@@ -194,8 +263,8 @@ class RequestFormTests(unittest.TestCase):
             document = json.loads(form.document_path.read_text())
             self.assertEqual(document['stock_projection'], {
                 'stock_balance': '100', 'excluded_soh': '42', 'outstanding_po_sa': '14',
-                'ad_hoc_qty_adjustment': '-25', 'net_soh': '131', 'start_date': 'Jan 2028',
-                'out_stock': 'Feb 2028', 'projection_until': 'Jan 2028'})
+                'ad_hoc_qty_adjustment': '-25', 'net_soh': '131', 'start_date': date.today().isoformat(),
+                'out_stock': '', 'projection_until': 'Jan 2028'})
             self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['pp2027'], 'existing')
             self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['sourcing'], 'saved guidance')
             self.assertEqual(json.loads(settings.value(form.storage_key(form.code)))['manager'], 'saved approval')
@@ -211,7 +280,7 @@ class RequestFormTests(unittest.TestCase):
             form = page.overlay.request_form
             self.assertEqual(page.overlay.panels[0].stock_table.item(0, 2).text(), '14')
             self.assertEqual(page.overlay.panels[0].stock_table.item(0, 3).text(), '-25')
-            self.assertEqual([page.overlay.panels[0].stock_table.item(0, col).text() for col in (4, 5)], ['131', 'Jan 2028'])
+            self.assertEqual([page.overlay.panels[0].stock_table.item(0, col).text() for col in (4, 5)], ['131', date.today().isoformat()])
             self.assertEqual(form.edits['drug_master_remarks'].toPlainText(), 'Drug note')
             self.assertEqual(form.edits['additional_qty'].text(), '123.45')
             self.assertEqual(form.edits['ata_new_value'].text(), 'Unavailable')

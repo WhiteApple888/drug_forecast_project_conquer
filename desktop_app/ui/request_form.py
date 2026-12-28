@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFram
 
 from ..widgets.common import card_layout, label, GroupedNumberEdit, ungroup_number
 from ..renewal_sources import SOURCE_KEYS, load_request_sources
-from ..renewal_consumption import STOCK_KEYS, stock_projection_values
+from ..renewal_consumption import STOCK_KEYS, stock_projection_values, project_stockout
 from ..plant_parameters import FIELDS, PLANTS, PLANT_KEYS, load_plant_parameters
 from ..request_calculations import calculate, calculate_ata, calculate_ata_letter, choose_model, sourcing_reminder
 from ..forecast_models import MODEL_LABELS
@@ -838,7 +838,12 @@ class RequestForm(QWidget):
         if self.loading or not hasattr(self, 'stored_values'): return
         medication = self.page.by_code.get(self.code)
         model = choose_model(medication, self.model_picker.currentData() or '')
-        start = self.stored_values.get('out_stock', ''); end = self.stored_values.get('projection_until', '')
+        matches = [values[2] for values, serial in self.page.validated_rows if f'{serial}-{values[1]}' == self.code]
+        stock = stock_projection_values(self.stored_values, getattr(self.page, 'past_12_months_report', None),
+                                        getattr(self.page, 'past_12_months_path', ''), matches[0] if len(matches) == 1 else '')
+        projection_model = getattr(self.page, 'selected_model', lambda med: choose_model(med, self.model_picker.currentData() or ''))(medication) if medication else None
+        projected, projection_issue = project_stockout(projection_model, stock['start_date'], stock['net_soh'])
+        start = projected.isoformat() if projected else ''; end = self.stored_values.get('projection_until', '')
         rows = self.plant_values.get('TPHD', []) if len(getattr(self, 'final_codes', [])) <= 1 else []
         results, reasons = calculate(model, start, end, self.edits['pack_size'].text(), self.edits['price'].text(), [row[1] for row in rows], self.overrides, len(getattr(self, 'final_codes', [])) > 1)
         reminder, colour = sourcing_reminder(results['sa_value'])
@@ -848,7 +853,7 @@ class RequestForm(QWidget):
             reminder_field.setProperty('reminderColour', colour)
             reminder_field.style().unpolish(reminder_field); reminder_field.style().polish(reminder_field); reminder_field.update()
         model_text = f"{MODEL_LABELS.get(model.name, model.name)} · RMSE {model.rmse}" if model else 'Model unavailable'
-        self.calculation_detail.setText(f'{model_text} · Period: {start or "?"} to {end or "?"} (inclusive months). Forecast and pack size must use the same units; quantity rounds up to whole packs.')
+        self.calculation_detail.setText(f'{projection_issue + " · " if projection_issue else ""}{model_text} · Period: {start or "?"} to {end or "?"} (inclusive months). Forecast and pack size must use the same units; quantity rounds up to whole packs.')
         self.calculation_status.setText(' · '.join(f'{title}: {"Override" if key in self.overrides else "Calculated" if results[key] is not None else "Unavailable"} ({reasons[key]})' for key, title in (('additional_qty', 'Quantity'), ('lots', 'Lots'), ('packs', 'Packs'), ('sa_value', 'SA value'))))
         self.loading = True
         for key in CALCULATED_KEYS:
@@ -941,6 +946,11 @@ class RequestForm(QWidget):
                                         getattr(self.page, 'past_12_months_report', None),
                                         getattr(self.page, 'past_12_months_path', ''),
                                         matches[0] if len(matches) == 1 else '')
+        medication = self.page.by_code.get(self.code)
+        projected, _ = project_stockout(getattr(self.page, 'selected_model', lambda med: choose_model(med, self.model_picker.currentData() or ''))(medication) if medication else None, stock['start_date'], stock['net_soh'])
+        stock['out_stock'] = projected.isoformat() if projected else ''
+        legacy['out_stock'] = stock['out_stock']
+        data['out_stock'] = stock['out_stock']
         data.pop('stock_projection', None)
         data = {'stock_projection': {**existing_snapshot, **stock}, **data}
         for key in STOCK_KEYS:
@@ -966,7 +976,7 @@ class RequestForm(QWidget):
             changed_fields = {change['field'] for change in changes}
             for key, value in stock.items():
                 if key in previous_stock and value != previous_stock[key] and key not in changed_fields:
-                    origin = 'calculated' if key == 'net_soh' else 'mapped' if key in ('stock_balance', 'outstanding_po_sa') else 'user'
+                    origin = 'calculated' if key in ('net_soh', 'out_stock') else 'mapped' if key in ('stock_balance', 'outstanding_po_sa') else 'user'
                     changes.append({'field': f'stock_projection.{key}', 'previous': previous_stock[key], 'new': value, 'origin': origin})
         for key, previous, value in (('_contract_action', self.saved_action, data['_contract_action']),
                                      ('_calculation_overrides', list(self.saved_overrides), list(self.overrides)),
