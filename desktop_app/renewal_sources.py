@@ -6,8 +6,8 @@ from openpyxl import load_workbook
 
 PURCHASE_PATH = Path(__file__).resolve().parent / 'existing_contract' / 'Purchase & Award reference.xlsx'
 SOURCES = {
-    'purchase': ('query (2)', {'mpp_msp': 'MPP & MSP', 'buyer': "Buyer\'s note", 'jow': 'Remarks for ATA for Adhoc purchase.'}),
-    'preparation': ('drug_master', {'legal_status': 'LEGAL_STATUS', 'latest_award': 'Active & Latest GPO award', 'drug_master_remarks': 'REMARKS', 'uom': 'LABEL_UOM'}),
+    'purchase': ('query (2)', {'mpp_msp': 'MPP & MSP', 'buyer': "Buyer\'s note", 'jow': 'Remarks for ATA for Adhoc purchase.', 'latest_award': 'Active & Latest GPO award'}),
+    'preparation': ('drug_master', {'legal_status': 'LEGAL_STATUS', 'drug_master_remarks': 'REMARKS', 'uom': 'LABEL_UOM'}),
 }
 SOURCE_KEYS = frozenset(key for _, columns in SOURCES.values() for key in columns)
 
