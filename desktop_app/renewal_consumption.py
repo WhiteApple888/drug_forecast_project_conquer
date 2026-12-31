@@ -175,10 +175,11 @@ def project_stockout(model, start_text, stock):
     period = forecast_period(model)
     if not period: return None, 'Projection unavailable: forecast period is unavailable.'
     if not str(start_text or '').strip(): return None, 'Enter a Start Date to calculate the projection.'
-    try: start = date.fromisoformat(str(start_text).strip())
-    except ValueError: return None, 'Enter a valid Start Date (YYYY-MM-DD).'
+    from .projection_dates import parse_projection_date
+    start = parse_projection_date(start_text)
+    if start is None: return None, 'Enter a valid Start Date (DD-MM-YYYY).'
     if not period[0] <= start <= period[1]:
-        return None, f'Start Date must be between {period[0].isoformat()} and {period[1].isoformat()}.'
+        return None, f'Start Date must be between {period[0]:%d-%m-%Y} and {period[1]:%d-%m-%Y}.'
     try:
         amount = Decimal(str(stock).replace(',', ''))
         if not amount.is_finite(): raise ValueError

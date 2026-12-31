@@ -49,11 +49,17 @@ def order_period(action, stockout, projection, codes, rows):
 
 def parse_projection_date(value):
     text = str(value or '').strip()
-    for pattern, fmt in ((r'\d{4}-\d{2}-\d{2}', '%Y-%m-%d'), (r'\d{2}/\d{2}/\d{4}', '%d/%m/%Y')):
+    for pattern, fmt in ((r'\d{4}-\d{2}-\d{2}', '%Y-%m-%d'), (r'\d{2}-\d{2}-\d{4}', '%d-%m-%Y'), (r'\d{2}/\d{2}/\d{4}', '%d/%m/%Y')):
         if re.fullmatch(pattern, text):
             try: return datetime.strptime(text, fmt).date()
             except ValueError: return None
     return None
+
+
+def display_projection_date(value):
+    """Format valid stored dates for display, preserving invalid legacy text."""
+    parsed = parse_projection_date(value)
+    return parsed.strftime('%d-%m-%Y') if parsed else str(value or '')
 
 
 def automatic_projection(award, legal):
@@ -80,6 +86,6 @@ def automatic_projection(award, legal):
 def effective_projection(award, legal, override):
     if override:
         result = parse_projection_date(override)
-        return result, 'Manual override' if result else 'Manual override is invalid; enter YYYY-MM-DD or DD/MM/YYYY.'
+        return result, 'Manual override' if result else 'Manual override is invalid; enter DD-MM-YYYY.'
     result, reason = automatic_projection(award, legal)
     return result, 'Automatic' if result else reason

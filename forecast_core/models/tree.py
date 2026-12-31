@@ -24,7 +24,6 @@ from forecast_core.training.config import defaults
 SEED = defaults('random_forest')['seed']
 LAGS = (1, 2, 3, 5, 6, 7)
 FEATURE_VERSION = 2
-CALENDAR_PATH = Path(__file__).resolve().parents[2] / 'desktop_app' / 'misc' / 'sg_school_holiday.csv'
 
 
 def _check(cancel):
@@ -33,8 +32,10 @@ def _check(cancel):
 
 
 def _calendar():
+    from desktop_app.workspace_paths import default_warehouse_root
+    path = default_warehouse_root() / 'misc' / 'sg_school_holiday.csv'
     try:
-        frame = pd.read_csv(CALENDAR_PATH, dtype=str)
+        frame = pd.read_csv(path, dtype=str)
         if list(frame.columns) != ['Start', 'End'] or frame.empty:
             raise ValueError('Expected Start and End columns.')
         starts = pd.to_datetime(frame['Start'], format='%d/%m/%Y', errors='raise')
@@ -47,7 +48,7 @@ def _calendar():
         return {'start_year': years[0], 'end_year': years[-1],
                 'intervals': [[str(a.date()), str(b.date())] for a, b in zip(starts, ends)]}
     except (OSError, ValueError, TypeError, IndexError) as exc:
-        raise ForecastError(f'Cannot read school holiday calendar {CALENDAR_PATH}: {exc}') from exc
+        raise ForecastError(f'Cannot read school holiday calendar {path}: {exc}') from exc
 
 
 def _features(date, history, calendar=None):

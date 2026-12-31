@@ -1,12 +1,10 @@
 """Read current plant parameters from the application workbook."""
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
 
 from openpyxl import load_workbook
 
 from .renewal_sources import cell_text
 
-MRP_PATH = Path(__file__).resolve().parent / 'existing_contract' / 'MRP.xlsx'
 PLANTS = ('ICH', 'NCID', 'TPHD')
 FIELDS = {'rop': 'Reorder Pt', 'lot': 'Fix. lot size', 'mrp': 'MRP Type',
           'gr': 'GR ProcTme', 'delivery': 'Plnd Dely'}
@@ -22,7 +20,10 @@ def displayable(value):
         return True
 
 
-def load_plant_parameters(final_code, path=MRP_PATH):
+def load_plant_parameters(final_code, path=None):
+    if path is None:
+        from .workspace_paths import default_warehouse_root
+        path = default_warehouse_root() / 'existing_contract' / 'MRP.xlsx'
     codes = list(dict.fromkeys(part.strip() for part in str(final_code or '').split(';') if part.strip()))
     results = {plant: [] for plant in PLANTS}
     issues = []

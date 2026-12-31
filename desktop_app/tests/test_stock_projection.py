@@ -19,6 +19,7 @@ class StockProjectionTests(unittest.TestCase):
     def test_partial_month_and_leap_february(self):
         model = self.model([31, 29, 31])
         self.assertEqual(project_stockout(model, '2024-01-20', '15')[0], date(2024, 2, 3))
+        self.assertEqual(project_stockout(model, '20-01-2024', '15')[0], date(2024, 2, 3))
         self.assertEqual(project_stockout(model, '2024-02-01', '29')[0], date(2024, 2, 29))
 
     def test_exact_end_of_day_and_insufficient_stock(self):

@@ -6,7 +6,7 @@ import re
 import tempfile
 from datetime import date, datetime, timezone
 from pathlib import Path
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, DecimalException, InvalidOperation, ROUND_HALF_UP
 
 from PySide6.QtCore import QObject, QPoint, QRect, QRunnable, QSettings, QStandardPaths, QThreadPool, Qt, Signal
 from PySide6.QtGui import QPainter, QPalette, QPen, QTextDocument
@@ -18,7 +18,7 @@ from ..widgets.common import card_layout, label, GroupedNumberEdit, ungroup_numb
 from ..renewal_sources import SOURCE_KEYS, load_request_sources
 from ..renewal_consumption import STOCK_KEYS, stock_projection_values, project_stockout
 from ..plant_parameters import FIELDS, PLANTS, PLANT_KEYS, load_plant_parameters
-from ..projection_dates import effective_projection, order_period
+from ..projection_dates import display_projection_date, effective_projection, order_period
 from ..request_calculations import calculate, calculate_ata, calculate_ata_letter, choose_model, sourcing_reminder
 from ..forecast_models import MODEL_LABELS
 
@@ -586,6 +586,10 @@ class RequestForm(QWidget):
         self.model_picker.currentIndexChanged.connect(self.select_model); model_row.addWidget(self.model_picker, 1); root.addLayout(model_row)
         self.calculation_detail = label('', 'muted', True)
         self.calculation_status = label('', 'muted', True)
+        self.calculation_error = label('', 'requestReminder', True)
+        self.calculation_error.setProperty('reminderColour', 'red')
+        self.calculation_error.setVisible(False)
+        root.addWidget(self.calculation_error)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.content = RequestLayout(self.edits)
         scroll.setWidget(self.content); root.addWidget(scroll, 1)
@@ -871,6 +875,32 @@ class RequestForm(QWidget):
 
     def recalculate(self):
         if self.loading or not hasattr(self, 'stored_values'): return
+        try:
+            self._recalculate()
+        except DecimalException:
+            # A failed formatting or calculation must not leave the form in its
+            # loading state: the next edit needs to trigger a fresh calculation.
+            self.loading = True
+            try:
+                for key in CALCULATED_KEYS:
+                    if key not in self.overrides:
+                        self.edits[key].clear()
+                        self.edits[key].setPlaceholderText('Unavailable')
+                for key in ATA_CALCULATED_KEYS:
+                    self.edits[key].setText('Unavailable')
+                self.edits['ata_letter'].clear()
+                self.edits['ata_letter'].setPlaceholderText('Unavailable')
+                self.content.reminder.setText('Unavailable')
+                self.calculation_status.setText('Calculation unavailable: numeric value is out of range.')
+                self.calculation_error.setText('Check the price, pack size and quantities for unusually large or very small numbers.')
+                self.calculation_error.setVisible(True)
+            finally:
+                self.loading = False
+            return
+        self.calculation_error.setVisible(False)
+        self.calculation_error.clear()
+
+    def _recalculate(self):
         medication = self.page.by_code.get(self.code)
         model = choose_model(medication, self.model_picker.currentData() or '')
         matches = [values[2] for values, serial in self.page.validated_rows if f'{serial}-{values[1]}' == self.code]
@@ -886,7 +916,7 @@ class RequestForm(QWidget):
             effective, projection_status = None, 'Enter a complete projection date or use the automatic date.'
         end = effective.isoformat() if effective else ''
         self.loading = True
-        self.edits['projection_until'].setText(self.projection_override if self.projection_draft_empty else self.projection_override or end)
+        self.edits['projection_until'].setText(display_projection_date(self.projection_override if self.projection_draft_empty else self.projection_override or end))
         self.edits['projection_until'].setPlaceholderText('Unavailable')
         self.loading = False
         self.content.projection_status.setText(projection_status if projection_status in ('Automatic', 'Manual override') else ('Manual override · ' if self.projection_override or self.projection_draft_empty else 'Automatic unavailable · ') + projection_status)

@@ -33,3 +33,15 @@ def active_artifact_paths(root):
     return {str(Path(path).resolve()) for models in index.values() if isinstance(models, dict)
             for runs in models.values() if isinstance(runs, dict)
             for kind, path in runs.items() if kind in ('tuning', 'fitting') and isinstance(path, str) and path}
+
+
+def active_forecast_paths(root):
+    """Read active forecast paths without importing the forecasting stack."""
+    from forecast_core.storage.warehouse_files import resolve_reference
+    try:
+        data = json.loads((Path(root) / '.forecast_results_latest.json').read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return set()
+    if not isinstance(data, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in data.items()):
+        raise ValueError('Invalid forecast results index.')
+    return {resolve_reference(root, value) for value in data.values() if value}

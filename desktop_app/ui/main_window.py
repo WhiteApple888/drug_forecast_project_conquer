@@ -107,6 +107,8 @@ class MainWindow(QMainWindow):
         self.fitting_controller.outcome.connect(self.finish_fitting)
         self.fitting_controller.stopped.connect(self.fitting_stopped)
         self.inputs.browser.artifact_stopped.connect(self._artifact_stopped)
+        self.inputs.browser.transfer_stopped.connect(self._artifact_stopped)
+        self.inputs.browser.warehouse_imported.connect(self._warehouse_imported)
         self.inputs.browser.artifact_changed.connect(self._model_tag_changed)
         for page in (self.preparation, self.inputs, self.forecast, self.metrics, self.tuning, self.fitting, self.contract_renewal, self.alerts): self.pages.addWidget(page)
         main_layout.addWidget(self.pages,1)
@@ -290,8 +292,8 @@ class MainWindow(QMainWindow):
     def _start_local(self, operation, inputs):
         if self.local_controller.busy or self.fitting_controller.busy:
             return False
-        if self.inputs.browser.artifact_task is not None:
-            self.statusBar().showMessage('Wait for the warehouse model tag update to finish.', 8000)
+        if self.inputs.browser.artifact_task is not None or self.inputs.browser.transfer_task is not None:
+            self.statusBar().showMessage('Wait for the warehouse operation to finish.', 8000)
             return False
         inputs = dict(inputs)
         inputs.setdefault('codes', dict(self.catalog_codes))
@@ -447,6 +449,12 @@ class MainWindow(QMainWindow):
         if isinstance(self.fitting_dialog, ModelSettingsDialog) and not self.fitting_dialog._save():
             event.ignore()
             return
+        if self.inputs.browser.transfer_task is not None:
+            self._close_after_fitting = True
+            self.inputs.browser.transfer_task.cancelled.set()
+            self.statusBar().showMessage('Waiting for the warehouse transfer to finish…')
+            event.ignore()
+            return
         if self.inputs.browser.artifact_task is not None:
             self._close_after_fitting = True
             self.statusBar().showMessage('Waiting for the warehouse tag update to finish…')
@@ -522,7 +530,7 @@ class MainWindow(QMainWindow):
     def _start_renewal_forecast(self):
         if not self._renewal_forecast_pending or self._close_after_fitting:
             return
-        if self.local_controller.busy or self.fitting_controller.busy or self.inputs.browser.artifact_task is not None:
+        if self.local_controller.busy or self.fitting_controller.busy or self.inputs.browser.artifact_task is not None or self.inputs.browser.transfer_task is not None:
             self.statusBar().showMessage('Forecast loading will start when the current task finishes.', 8000)
             return
         self._renewal_forecast_pending = False
@@ -564,6 +572,18 @@ class MainWindow(QMainWindow):
         if len(paths) > 1:
             self.statusBar().showMessage('Tag exactly one monthly consumption file.', 10000)
         self._start_catalog()
+
+    def _warehouse_imported(self):
+        # The same tagged path may now contain different data.
+        self.catalog_dataset = None
+        if self.catalog_controller.busy:
+            paths = self.inputs.browser.tagged_paths().get('consumption_data', [])
+            self.catalog_pending = paths[0] if len(paths) == 1 else None
+            self.catalog_controller.cancel()
+        self.catalog_keys = []; self.catalog_codes = {}
+        self.forecast_results = {}; self.forecast_results_by_model = {}
+        self.forecast.drug.clear(); self.forecast.clear_local_result()
+        self._refresh_metrics()
 
     def _start_catalog(self):
         if self.catalog_pending and not self.catalog_controller.busy:

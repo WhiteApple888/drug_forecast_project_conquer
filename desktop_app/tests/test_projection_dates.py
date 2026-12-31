@@ -2,11 +2,18 @@ import unittest
 from datetime import date
 from decimal import Decimal
 from desktop_app.alerts import ForecastModel
-from desktop_app.projection_dates import automatic_projection, effective_projection
+from desktop_app.projection_dates import automatic_projection, display_projection_date, effective_projection, parse_projection_date
 from desktop_app.request_calculations import calculate
 
 
 class ProjectionDateTests(unittest.TestCase):
+    def test_date_display_and_legacy_formats(self):
+        for value in ('2024-02-29', '29/02/2024', '29-02-2024'):
+            self.assertEqual(parse_projection_date(value), date(2024, 2, 29))
+            self.assertEqual(display_projection_date(value), '29-02-2024')
+        self.assertIsNone(parse_projection_date('31-02-2024'))
+        self.assertEqual(display_projection_date('Jan 2028'), 'Jan 2028')
+
     def test_automatic_and_overrides(self):
         self.assertEqual(automatic_projection('Award 30/11/2023', 'exT')[0], date(2024, 2, 29))
         self.assertEqual(automatic_projection('Award 25/12/2023', 'active')[0], date(2024, 1, 9))

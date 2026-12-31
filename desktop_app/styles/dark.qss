@@ -112,6 +112,11 @@ QPushButton#comparisonClose:pressed { background: #9f2735; }
 
 QFrame#warehouseSurface { background: #1b1b1b; border: 1px solid #35443e; border-radius: 12px; }
 QLineEdit#warehouseSearch { background: #252f2c; border: 1px solid #42524b; border-radius: 8px; padding: 9px 12px; }
+QListWidget#warehouseExportFiles { background: #1b1b1b; border: 1px solid #42524b; border-radius: 8px; }
+QListWidget#warehouseExportFiles::item { padding: 6px; }
+QListWidget#warehouseExportFiles::item:selected { background: #29483e; color: #e5f5ef; }
+QListWidget#warehouseExportFiles::indicator { width: 14px; height: 14px; border: 1px solid #829c93; border-radius: 3px; background: #252f2c; }
+QListWidget#warehouseExportFiles::indicator:checked { background: #00864c; border-color: #00bd78; image: url(__ASSETS__/check.svg); }
 QListView#warehouseFiles { background: #1b1b1b; border: 0; outline: 0; }
 QListView#warehouseFiles::item { border-radius: 8px; padding: 6px; }
 QListView#warehouseFiles::item:selected { background: #29483e; color: #a3ead5; }

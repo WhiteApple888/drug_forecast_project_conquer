@@ -204,3 +204,22 @@ atomically written on the UI thread; workbook and plant loading remain in the
 existing thread pool.
 
 The request form owns the calculated Start order by / New SA period field. Its existing forecast stock-out calculation, effective projection date and asynchronous TPHD MRP load feed a calendar-only calculation on every relevant refresh; no additional work runs in the UI thread. The result is read-only in both edit states and includes a visible explanation or a reason it is unavailable. Legacy manual text remains visible and is retained in request documents, while saved calculated results and change history identify their origin.
+
+### Data Warehouse transfers
+
+`WarehouseBrowser` remains an embedded Qt Widgets page with its existing file
+model and navigation. Import and Export open focused selection and confirmation
+dialogs. `SelectWarehouseFiles` owns temporary checkbox state; the browser owns
+transfer status and refreshes tags after import. `TransferTask` runs listing,
+validation, hashing, staging and file I/O on `QThreadPool`; progress, completion
+and errors cross to the browser through Qt signals. `QProgressDialog` displays
+busy state and cancellation until commit. Empty, validation-failure, conflict,
+success and rollback-failure states are reported in the browser or dialog.
+The main window waits for a running transfer before closing and clears cached
+forecast data after an import.
+
+The Reference Files browser category exposes only the school holiday calendar
+in `misc`; the reference workbooks remain in Existing Contracts. Transfer version
+2 automatically includes those three files when present and reports missing
+ones. The export search filters visibility while preserving selections, and
+bulk actions apply to the visible files.

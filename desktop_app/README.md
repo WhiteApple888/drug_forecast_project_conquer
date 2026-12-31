@@ -112,6 +112,14 @@ Nuitka is not installed in the development environment used for this change. To 
 
 Copy the resulting `entry_script.dist` directory to another location or machine, start its executable, open Data Warehouse and check the displayed per-user warehouse location. Copy a complete test warehouse there (including hidden indexes), then check all model folders, active tags, rename/delete, fitting and forecasting. Bundle dependency and Qt plugin availability must also be checked on the target machine.
 
+Reference files are read from the active warehouse: `existing_contract/MRP.xlsx`,
+`existing_contract/Purchase & Award reference.xlsx`, and
+`misc/sg_school_holiday.csv`. In a compiled build, place these files under the
+per-user warehouse shown in Data Warehouse. If an older build used copies beside
+the application, copy those files to these locations before using request forms
+or tuning tree models. The original files are not moved or deleted. A real
+compiled build was not tested for this path change.
+
 Tuning starts at each medication's earliest available month by default, using 36 training months and the following 12 validation months. Both lengths can be changed in each model's hyperparameter settings. Enable **Custom start date** to type a date as `YYYY-MM-DD` or choose it from the calendar; its month becomes the first training month for each medication. The chosen month must exist and enough consecutive months must follow. Run All uses each model's saved tuning settings. Tuning artifacts record the effective training and validation dates. Restore defaults disables the custom start date.
 
 ### Request quantity calculations
@@ -163,3 +171,57 @@ changes are marked as user edits or recalculations. Earlier entries remain in
 the document. The history can be inspected in any text editor.
 
 When no Start Date has been saved, Stock & Projection defaults to today. If today is outside the forecast period, choose a date in the shown range to calculate a projection. The Stock & Projection Start Date must fall within the selected model's full forecast period, independent of the chart range. Monthly forecasts are spread evenly over their actual calendar days, starting on that date. Net SOH retains outstanding PO&SA and assumes it is available from Start Date. Stock reaching exactly zero at the end of a day is reported as running out on that day. The Request Form uses the resulting date and prorates the inclusive stockout through Projection Until period by calendar day.
+
+### Transfer Data Warehouse files
+
+In **Data Warehouse**, choose **Export…**, search or browse for files and check
+the ones to transfer. Search only filters the list: checked files stay selected
+when hidden, and **Select visible** and **Clear visible** affect the current
+search results. Review the files and automatically included dependencies. Save the ZIP
+package to an approved OneDrive folder or removable drive. On the other computer,
+choose **Import…**, select the package, and review the validation results, file
+list, and conflicts before confirming. Imported files appear in their existing
+Data Warehouse folders. The package is a snapshot; no live synchronization or
+network transfer is performed by the app.
+
+The package has a versioned inventory with SHA-256 integrity checks, selected
+files, referenced warehouse files found in model JSON and the application's
+forecast workbook metadata, and applicable file tags and active model/forecast
+selections. Missing or inaccessible referenced dependencies stop export. When
+available, these reference files are included automatically even when they are
+not checked:
+
+- `existing_contract/MRP.xlsx`
+- `existing_contract/Purchase & Award reference.xlsx`
+- `misc/sg_school_holiday.csv`
+
+Missing or inaccessible reference files are listed in the export review and
+import preview; you can cancel and add them before continuing. The two workbooks
+appear under Existing Contracts, and the calendar appears under Reference Files.
+The files stay at their existing paths. Other files in `misc` are not included.
+
+Hidden files other than the selection metadata, symbolic links, unsupported
+nested folders, non-portable names, application settings, logs, request drafts,
+and files elsewhere are excluded. Other workbook links and references in
+arbitrary file formats are not discovered. Newer tree artifacts include
+the calendar intervals recorded when they were created. Legacy files may retain
+original computer path text; recognized warehouse references are rebased when
+the application reads them. A ZIP package is not
+encrypted; its checksums detect damage, not malicious changes.
+
+Exports containing this expanded set use package version 2. This version can
+also import version 1 packages; an older application that only supports version
+1 cannot import version 2 packages and needs to be updated first.
+
+Import validates and stages the package before changing files. Existing files
+and active selections that conflict are listed and require confirmation;
+unrelated files and selections are kept. If an operation fails during installation,
+the app attempts to restore the previous files. If restoration itself fails, it
+reports the recovery folder containing the backups; keep that folder for manual
+recovery. Cancellation is available until installation begins. Avoid changing the
+same warehouse from another process during a transfer. A sudden application or
+computer termination during installation may require manual recovery from the
+hidden `.warehouse-import-*` folder.
+
+The transfer flow has been tested from source with Qt's offscreen platform. A
+compiled build was not tested for this change.

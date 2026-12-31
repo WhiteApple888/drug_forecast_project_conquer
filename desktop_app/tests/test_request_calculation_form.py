@@ -34,6 +34,36 @@ class CalculationFormTests(unittest.TestCase):
         self.save_dialog.stop()
         self.document_directory.cleanup()
 
+    def test_decimal_error_is_visible_and_calculations_recover_on_edit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = QSettings(str(Path(directory) / 'settings.ini'), QSettings.Format.IniFormat)
+            medication = Medication('1-Drug', 'Drug', None, {}, ())
+            page = SimpleNamespace(settings=settings, validated_path='source.xlsx', by_code={medication.code: medication}, selections={}, validated_rows=[(('A', 'Drug', '001'), '1')])
+            with patch('desktop_app.ui.request_form.QThreadPool.globalInstance'):
+                form = RequestForm(page, medication)
+                form.load(form.code, {'pack_size': '1', 'price': '1', 'additional_qty': '1',
+                                      'original_qty': '1', 'previous_qty': '0',
+                                      '_calculation_overrides': ['additional_qty']})
+                form.set_editing(True)
+                self.assertEqual(form.edits['sa_value'].text(), '$1.00')
+                form.edits['price'].setText('123456789012345678901234567')
+                self.assertFalse(form.calculation_error.isHidden())
+                self.assertEqual(form.calculation_error.text(), 'Check the price, pack size and quantities for unusually large or very small numbers.')
+                self.assertEqual(form.edits['sa_value'].text(), '')
+                self.assertEqual(form.edits['ata_original_value'].text(), 'Unavailable')
+                self.assertFalse(form.loading)
+                form.edits['price'].setText('2')
+                self.assertTrue(form.calculation_error.isHidden())
+                self.assertEqual(form.edits['sa_value'].text(), '$2.00')
+                self.assertEqual(form.edits['ata_original_value'].text(), '$ 2.00')
+                # The ATA percentage can overflow even when the SA value does not.
+                form.edits['original_qty'].setText('0.0000000000000000000000000001')
+                self.assertFalse(form.calculation_error.isHidden())
+                form.edits['original_qty'].setText('1')
+                self.assertTrue(form.calculation_error.isHidden())
+                self.assertEqual(form.edits['ata_new_uv'].text(), '100%')
+                form.close()
+
     def test_pricing_display_rounds_and_formats_without_changing_sa_calculation(self):
         with tempfile.TemporaryDirectory() as directory:
             settings = QSettings(str(Path(directory) / 'settings.ini'), QSettings.Format.IniFormat)

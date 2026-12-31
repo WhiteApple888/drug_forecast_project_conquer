@@ -11,24 +11,22 @@ from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen, QStan
 from PySide6.QtWidgets import (
     QAbstractItemView, QFileDialog, QFileSystemModel, QFrame, QGraphicsDropShadowEffect,
     QHBoxLayout, QInputDialog, QLineEdit, QListView, QMenu, QMessageBox, QPushButton,
-    QStyledItemDelegate, QStyle, QVBoxLayout, QWidget, QWidgetAction,
+    QStyledItemDelegate, QStyle, QVBoxLayout, QWidget, QWidgetAction, QDialog, QProgressDialog,
 )
 from ..widgets.common import label
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 FOLDERS = {"Consumption Data": "consumption_data", "Model Parameters": "model_parameters", "Existing Contracts": "existing_contract", "Forecast Results": "forecast_results"}
+BROWSER_FOLDERS = {**FOLDERS, "Reference Files": "misc"}
+CALENDAR_FILE = 'sg_school_holiday.csv'
 KIND_FOLDERS = {'tuning': 'Tuning', 'fitting': 'Fitting'}
 MODEL_FOLDERS = {"weighted_arima_es": "Weighted ARIMA_ES", "willemain_bootstrap": "Willemain Bootstrap", "tsb": "TSB", "random_forest": "Random Forest", "xgboost": "XGBoost", "lightgbm": "LightGBM"}
 
 
 def default_warehouse_root():
     """Keep user files outside Nuitka's temporary or installed program files."""
-    if "__compiled__" in globals() or getattr(sys.modules.get("__main__"), "__compiled__", None) is not None:
-        location = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
-        if not location:
-            raise RuntimeError("The operating system did not provide an application data directory.")
-        return Path(location) / "warehouse"
-    return Path(__file__).resolve().parents[1]
+    from ..workspace_paths import default_warehouse_root as root
+    return root("__compiled__" in globals() or getattr(sys.modules.get("__main__"), "__compiled__", None) is not None)
 
 
 def icon(name):
@@ -52,6 +50,9 @@ class WarehouseFilter(QSortFilterProxyModel):
         if source.filePath(parent) != getattr(self, "directory", ""):
             return True
         name = source.fileName(index)
+        allowed_files = getattr(self, 'allowed_files', None)
+        if allowed_files is not None and name not in allowed_files:
+            return False
         allowed_dir = source.isDir(index) and name in getattr(self, 'allowed_folders', ())
         return (allowed_dir or not source.isDir(index)) and not source.fileInfo(index).isSymLink() and self.filterRegularExpression().match(MODEL_FOLDERS.get(name, KIND_FOLDERS.get(name, name))).hasMatch()
 
@@ -158,9 +159,11 @@ class ArtifactTagTask(QRunnable):
     def run(self):
         try:
             if self.scope == 'forecast_results':
-                from forecast_core.storage.forecast_results import active_forecast_paths, toggle_forecast
-                if self.path: result = toggle_forecast(self.root, self.path)
+                if self.path:
+                    from forecast_core.storage.forecast_results import toggle_forecast
+                    result = toggle_forecast(self.root, self.path)
                 else:
+                    from forecast_core.storage.index import active_forecast_paths
                     result = {'paths': active_forecast_paths(self.root)}
             elif self.path:
                 from forecast_core.storage.batch import toggle_active_artifact
@@ -178,6 +181,8 @@ class WarehouseBrowser(QWidget):
     tags_changed = Signal(object)
     artifact_changed = Signal(object)
     artifact_stopped = Signal()
+    warehouse_imported = Signal()
+    transfer_stopped = Signal()
 
     def __init__(self, root=None, parent=None):
         super().__init__(parent)
@@ -188,6 +193,8 @@ class WarehouseBrowser(QWidget):
         self.tag_file = self.root / ".warehouse_tags.json"
         self.tags = self.load_tags()
         self.copy_task = None
+        self.transfer_task = None
+        self.transfer_progress = None
         self.artifact_task = None
         self.active_model_paths = set()
         self.active_forecast_paths = set()
@@ -200,6 +207,11 @@ class WarehouseBrowser(QWidget):
         layout.addWidget(label("Organize and tag files for future forecasting.", "muted", True))
         surface = QFrame(); surface.setObjectName("warehouseSurface")
         body = QVBoxLayout(surface); body.setContentsMargins(16, 16, 16, 16); body.setSpacing(12)
+        transfer_row = QHBoxLayout(); transfer_row.addStretch()
+        self.import_button = QPushButton("Import…"); self.import_button.setAccessibleName("Import warehouse package")
+        self.export_button = QPushButton("Export…"); self.export_button.setAccessibleName("Export warehouse files")
+        self.import_button.clicked.connect(self.import_warehouse); self.export_button.clicked.connect(self.export_warehouse)
+        transfer_row.addWidget(self.import_button); transfer_row.addWidget(self.export_button); body.addLayout(transfer_row)
         toolbar = QHBoxLayout()
         self.back = QPushButton("←  Back"); self.back.clicked.connect(self.go_up); toolbar.addWidget(self.back)
         self.search = QLineEdit(); self.search.setObjectName("warehouseSearch"); self.search.setPlaceholderText("Search files…")
@@ -223,7 +235,7 @@ class WarehouseBrowser(QWidget):
         self.proxy = WarehouseFilter(self); self.proxy.setSourceModel(self.model)
         self.proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self.root_model = QStandardItemModel(self)
-        for name in FOLDERS:
+        for name in BROWSER_FOLDERS:
             item = QStandardItem(icon("folder"), name); item.setEditable(False); self.root_model.appendRow(item)
         self.view = QListView(); self.view.setObjectName("warehouseFiles"); self.view.setMouseTracking(True)
         self.view.viewport().setMouseTracking(True); self.view.viewport().installEventFilter(self)
@@ -248,6 +260,11 @@ class WarehouseBrowser(QWidget):
         self.set_view(True); self.go_up()
 
     def closeEvent(self, event):
+        if self.transfer_task is not None:
+            self._close_pending = True
+            self.transfer_task.cancelled.set()
+            event.ignore()
+            return
         if self.artifact_task is not None:
             self._close_pending = True
             event.ignore()
@@ -418,8 +435,10 @@ class WarehouseBrowser(QWidget):
         self.filter_items(self.search.text()); self.update_count()
 
     def open_category(self, name):
-        if name not in FOLDERS: return
-        path = self.root / FOLDERS[name]
+        if name not in BROWSER_FOLDERS: return
+        path = self.root / BROWSER_FOLDERS[name]
+        if name == 'Reference Files' and path.is_symlink():
+            self.status.setText('Cannot open a symbolic-link reference folder.'); return
         try: path.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             self.status.setText(f"Could not open {name}: {exc}"); return
@@ -442,16 +461,17 @@ class WarehouseBrowser(QWidget):
 
     def _open_directory(self, path):
         self.current_directory = path; self.search.clear(); self.proxy.directory = str(path)
+        self.proxy.allowed_files = {CALENDAR_FILE} if self.current_category == 'Reference Files' else None
         self.proxy.allowed_folders = MODEL_FOLDERS if path == self.root / 'model_parameters' else KIND_FOLDERS if path.parent == self.root / 'model_parameters' and path.name in MODEL_FOLDERS else ()
         self.proxy.invalidateFilter(); source = self.model.setRootPath(str(path))
         self.view.setModel(self.proxy); self.view.setRootIndex(self.proxy.mapFromSource(source))
         self.view.selectionModel().currentChanged.connect(lambda current, _: self.selection_changed(current))
-        parts = path.relative_to(self.root / FOLDERS[self.current_category]).parts
+        parts = path.relative_to(self.root / BROWSER_FOLDERS[self.current_category]).parts
         suffix = ''.join(f'  ›  {MODEL_FOLDERS.get(part, KIND_FOLDERS.get(part, part))}' for part in parts)
         self.path_label.setText(f"Warehouse  ›  {self.current_category}{suffix}"); self.location_label.setText(str(path))
         self.open_folder_button.setEnabled(True); self.back.setEnabled(True)
         self.actions_button.setEnabled(False); self.count.setText("Loading folder…")
-        self.status.setText("Use ⋯ or File actions to tag, rename, download or delete a file.")
+        self.status.setText("The school holiday calendar is used by tree models; use File actions to download it." if self.current_category == 'Reference Files' else "Use ⋯ or File actions to tag, rename, download or delete a file.")
         QTimer.singleShot(0, self.update_count)
 
     def open_folder(self):
@@ -507,6 +527,11 @@ class WarehouseBrowser(QWidget):
     def show_menu(self, index, position):
         path = self.path_for_index(index)
         if not path: return
+        if self.current_category == 'Reference Files':
+            menu = QMenu(self); menu.setObjectName('warehouseMenu')
+            download = menu.addAction(icon('download'), 'Download')
+            if menu.exec(position) == download: self.download_dialog(path)
+            return
         if self._is_indexed_artifact(path) and self.artifact_task is not None:
             self.status.setText('Wait for the model tag update to finish.'); return
         menu = QMenu(self); menu.setObjectName("warehouseMenu"); menu.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -527,8 +552,8 @@ class WarehouseBrowser(QWidget):
         if ok: self.rename_file(path, name)
 
     def _change_file(self, path, target=None):
-        if self.artifact_task is not None or self.model_updates_busy:
-            self.status.setText('Wait for the model workflow or tag update to finish.'); return False
+        if self.artifact_task is not None or self.model_updates_busy or self.transfer_task is not None:
+            self.status.setText('Wait for the current warehouse operation to finish.'); return False
         from forecast_core.storage.warehouse_files import change_file
         try:
             from forecast_core.storage.index import active_artifact_paths, read_index
@@ -591,3 +616,120 @@ class WarehouseBrowser(QWidget):
         if self._change_file(path):
             self.status.setText(f'Deleted {path.name}.'); return True
         return False
+
+    def _transfer_start(self, title, function, finished):
+        from .warehouse_transfer import TransferTask
+        if self.transfer_task is not None or self.artifact_task is not None or self.model_updates_busy:
+            self.status.setText('Wait for the current warehouse or model operation to finish.'); return
+        task = TransferTask(function); self.transfer_task = task
+        self.import_button.setEnabled(False); self.export_button.setEnabled(False)
+        dialog = QProgressDialog(title, 'Cancel', 0, 0, self)
+        dialog.setWindowTitle('Data warehouse'); dialog.setWindowModality(Qt.WindowModality.WindowModal)
+        dialog.setMinimumDuration(0); dialog.setAutoClose(False); dialog.setAutoReset(False)
+        dialog.canceled.connect(task.cancelled.set); self.transfer_progress = dialog
+        def progress(message):
+            if message.startswith('Installing '):
+                dialog.setCancelButton(None)
+                dialog.setLabelText('Finishing import (cannot cancel): ' + message[11:])
+            else:
+                dialog.setLabelText(message)
+        task.signals.progress.connect(progress)
+        task.signals.done.connect(lambda result: self._transfer_finish(task, finished, result, None))
+        task.signals.failed.connect(lambda error: self._transfer_finish(task, finished, None, error))
+        self.status.setText(title); dialog.show(); QThreadPool.globalInstance().start(task)
+
+    def _transfer_finish(self, task, finished, result, error):
+        if self.transfer_task is not task: return
+        self.transfer_task = None
+        self.transfer_progress.close(); self.transfer_progress.deleteLater(); self.transfer_progress = None
+        self.import_button.setEnabled(True); self.export_button.setEnabled(True)
+        if self._close_pending:
+            self.transfer_stopped.emit()
+            QTimer.singleShot(0, self.close); return
+        if error:
+            self.status.setText(error)
+            if error != 'Transfer cancelled.': QMessageBox.warning(self, 'Warehouse transfer failed', error)
+            self.transfer_stopped.emit()
+            return
+        finished(result)
+        self.transfer_stopped.emit()
+
+    def export_warehouse(self):
+        from forecast_core.storage.warehouse_transfer import list_files
+        self._transfer_start('Finding warehouse files…',
+                             lambda cancel, progress: list_files(self.root, cancel), self._choose_export_files)
+
+    def _choose_export_files(self, files):
+        from .warehouse_transfer import SelectWarehouseFiles
+        from forecast_core.storage.warehouse_transfer import plan_export, REFERENCE_FILES
+        if not files:
+            self.status.setText('There are no warehouse files to export.'); return
+        dialog = SelectWarehouseFiles(files, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted: return
+        selected = dialog.selected()
+        if not selected: selected = [path for path in files if path in REFERENCE_FILES]
+        if not selected:
+            self.status.setText('No files selected for export.'); return
+        self._transfer_start('Checking dependencies…',
+                             lambda cancel, progress: plan_export(self.root, selected, cancel, progress), self._export_plan_ready)
+
+    def _export_plan_ready(self, plan):
+        from forecast_core.storage.warehouse_transfer import export_package
+        from .warehouse_transfer import ReviewTransfer
+        files = '\n'.join(plan['files'])
+        dependencies = '\n'.join(plan['dependencies']) or 'None'
+        references = '\n'.join(plan['reference_files']) or 'None found'
+        missing = '\n'.join(plan['missing_references']) or 'None'
+        summary = ('Some reference files are missing or inaccessible and will not be included.'
+                   if plan['missing_references'] else 'All three reference files are included.')
+        review = ReviewTransfer('Review export', summary,
+            f'Reference files missing or inaccessible (not included):\n{missing}\n\n'
+            f'Reference files included:\n{references}\n\nFiles included:\n{files}\n\n'
+            f'Automatically included dependencies:\n{dependencies}', 'Continue', self)
+        if review.exec() != QDialog.DialogCode.Accepted: return
+        path, _ = QFileDialog.getSaveFileName(self, 'Export warehouse package', 'warehouse.zip', 'Warehouse package (*.zip)')
+        if not path: return
+        self._transfer_start('Exporting warehouse files…',
+            lambda cancel, progress: export_package(self.root, path, plan, cancel, progress),
+            lambda _: self._transfer_success(f'Exported warehouse package to {path}'))
+
+    def import_warehouse(self):
+        from forecast_core.storage.warehouse_transfer import inspect_package
+        if self.transfer_task is not None or self.artifact_task is not None or self.model_updates_busy:
+            self.status.setText('Wait for the current warehouse or model operation to finish.'); return
+        path, _ = QFileDialog.getOpenFileName(self, 'Import warehouse package', '', 'Warehouse package (*.zip)')
+        if not path: return
+        self._transfer_start('Validating warehouse package…',
+            lambda cancel, progress: inspect_package(self.root, path, cancel, progress),
+            lambda result: self._import_preview(path, result))
+
+    def _import_preview(self, path, result):
+        from forecast_core.storage.warehouse_transfer import import_package
+        from .warehouse_transfer import ReviewTransfer
+        conflicts = result['conflicts'] + result['selection_conflicts']
+        detail = '\n'.join(result['files'])
+        conflict_text = '\n'.join(conflicts) if conflicts else 'None'
+        missing = '\n'.join(result['missing_references']) or 'None'
+        messages = []
+        if result['conflicts']: messages.append('The listed existing files will be replaced.')
+        else: messages.append('No existing files will be replaced.')
+        if result['selection_conflicts']: messages.append('The listed active selections will change.')
+        action = ' '.join(messages)
+        warning = ' Some reference files are absent from the package.' if result['missing_references'] else ''
+        review = ReviewTransfer('Preview warehouse import', 'Validation passed. ' + action + warning,
+                                f'Reference files absent from package:\n{missing}\n\nConflicts:\n{conflict_text}\n\nFiles:\n{detail}', 'Import files', self)
+        if review.exec() != QDialog.DialogCode.Accepted: return
+        self._transfer_start('Importing warehouse files…',
+            lambda cancel, progress: import_package(self.root, path, conflicts, cancel, progress, result['token']), self._import_done)
+
+    def _import_done(self, result):
+        self.tags = self.load_tags()
+        self.warehouse_imported.emit()
+        self.refresh_model_tags(); self.refresh_forecast_tags()
+        self.tags_changed.emit(self.tagged_paths())
+        self.view.viewport().update(); QTimer.singleShot(0, self.update_count)
+        self._transfer_success(f"Imported {len(result['files'])} warehouse file(s).")
+
+    def _transfer_success(self, message):
+        self.status.setText(message)
+        QMessageBox.information(self, 'Data warehouse', message)

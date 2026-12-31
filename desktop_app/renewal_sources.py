@@ -1,10 +1,8 @@
 """Read request-form workbook values and report incomplete inputs independently."""
-from pathlib import Path
 import re
 
 from openpyxl import load_workbook
 
-PURCHASE_PATH = Path(__file__).resolve().parent / 'existing_contract' / 'Purchase & Award reference.xlsx'
 SOURCES = {
     'purchase': ('query (2)', {'mpp_msp': 'MPP & MSP', 'buyer': "Buyer\'s note", 'jow': 'Remarks for ATA for Adhoc purchase.', 'latest_award': 'Active & Latest GPO award'}),
     'preparation': ('drug_master', {'legal_status': 'LEGAL_STATUS', 'drug_master_remarks': 'REMARKS', 'uom': 'LABEL_UOM'}),
@@ -25,7 +23,13 @@ def cell_text(cell):
     return str(value).strip()
 
 
-def load_request_sources(preparation_path, final_code, purchase_path=PURCHASE_PATH):
+_DEFAULT_PURCHASE = object()
+
+
+def load_request_sources(preparation_path, final_code, purchase_path=_DEFAULT_PURCHASE):
+    if purchase_path is _DEFAULT_PURCHASE:
+        from .workspace_paths import default_warehouse_root
+        purchase_path = default_warehouse_root() / 'existing_contract' / 'Purchase & Award reference.xlsx'
     codes = list(dict.fromkeys(part.strip() for part in str(final_code or '').split(';') if part.strip()))
     result = {key: [] for key in SOURCE_KEYS}
     issues = []
