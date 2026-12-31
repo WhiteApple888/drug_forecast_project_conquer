@@ -71,6 +71,9 @@ class MainWindow(QMainWindow):
         self.local_controller = LocalForecastController(self)
         self.local_operation = None
         self._metrics_tag_refresh = False
+        self._renewal_forecast_pending = False
+        self._renewal_forecast_loading = False
+        self.contract_renewal.files_ready.connect(self._queue_renewal_forecast)
         self.catalog_controller = LocalForecastController(self)
         self.catalog_controller.result.connect(self._catalog_result)
         self.catalog_controller.outcome.connect(self._catalog_outcome)
@@ -362,7 +365,7 @@ class MainWindow(QMainWindow):
             self._populate_forecast_drugs(prefer_result=bool(models))
             self._display_forecast()
             self._refresh_metrics()
-            if models and not self._metrics_tag_refresh: self.navigate(2)
+            if models and not self._metrics_tag_refresh and not self._renewal_forecast_loading: self.navigate(2)
         if self.local_operation in ('batch_predict', 'load_forecast'):
             self._prediction_succeeded = bool(result['successes'])
             if result['successes']:
@@ -391,6 +394,7 @@ class MainWindow(QMainWindow):
     @Slot()
     def _local_stopped(self):
         self._metrics_tag_refresh = False
+        self._renewal_forecast_loading = False
         self.inputs.browser.model_updates_busy = False
         if self.inputs.browser.current_category == 'Model Parameters':
             self.inputs.browser.refresh_model_tags()
@@ -399,6 +403,7 @@ class MainWindow(QMainWindow):
         if self.inputs.browser.current_category == 'Forecast Results':
             self.inputs.browser.refresh_forecast_tags()
         if self._close_after_fitting: QTimer.singleShot(0, self.close)
+        else: self._start_renewal_forecast()
 
     def _toast_destroyed(self, toast):
         if toast is self.fitting_toast:
@@ -428,6 +433,7 @@ class MainWindow(QMainWindow):
         self.fitting.set_busy(False); self.tuning.set_busy(False)
         if self._close_after_fitting:
             QTimer.singleShot(0, self.close)
+        else: self._start_renewal_forecast()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -505,6 +511,24 @@ class MainWindow(QMainWindow):
     @Slot()
     def _artifact_stopped(self):
         if self._close_after_fitting: QTimer.singleShot(0, self.close)
+        else: self._start_renewal_forecast()
+
+    @Slot()
+    def _queue_renewal_forecast(self):
+        self._renewal_forecast_pending = True
+        self._start_renewal_forecast()
+
+    def _start_renewal_forecast(self):
+        if not self._renewal_forecast_pending or self._close_after_fitting:
+            return
+        if self.local_controller.busy or self.fitting_controller.busy or self.inputs.browser.artifact_task is not None:
+            self.statusBar().showMessage('Forecast loading will start when the current task finishes.', 8000)
+            return
+        self._renewal_forecast_pending = False
+        self._renewal_forecast_loading = True
+        if not self._start_local('load_forecasts', {'root': str(self.inputs.browser.root)}):
+            self._renewal_forecast_loading = False
+            self.statusBar().showMessage('Could not start loading saved forecasts.', 10000)
 
     @Slot()
     def load_latest(self) -> None:

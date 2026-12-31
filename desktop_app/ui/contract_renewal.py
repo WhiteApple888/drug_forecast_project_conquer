@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QCal
 from ..alerts import Medication, best_model, calculate, calculate_period, demand_state, sample_medications, valid, valid_consumption, months_for
 from ..alert_config import make_config, read_config, validate_config
 from ..alert_inputs import load_consumption, build_medications
+from ..projection_dates import effective_projection
 from ..renewal_consumption import STOCK_KEYS as STOCK_PROJECTION_KEYS, load_report, net_soh, stock_projection_values, summarize, project_stockout, forecast_period
 from ..widgets.chart import ForecastChart, HISTORY_COLOR, FORECAST_COLOR, _smooth
 from ..widgets.resize_handle import ChartResizeHandle
@@ -475,6 +476,13 @@ class StockBadgeDelegate(QStyledItemDelegate):
         background = ('#273f37' if dark else '#e7f5ef') if editing else ('#303b38' if dark else '#edf2f0')
         foreground = ('#b4ead7' if dark else '#146e56') if editing else ('#c1d0ca' if dark else '#526b62')
         border = ('#64c9a4' if dark else '#158b69') if editing and option.state & QStyle.StateFlag.State_HasFocus else ('#416b5b' if dark else '#b5ddcc') if editing else background
+        stockout = QDate.fromString(index.siblingAtColumn(6).data() or '', 'yyyy-MM-dd')
+        until = QDate.fromString(index.siblingAtColumn(7).data() or '', 'yyyy-MM-dd')
+        warning = stockout.isValid() and until.isValid() and until <= stockout
+        if warning and index.column() == 7:
+            background = '#512c30' if dark else '#fff0f0'
+            border = '#f08484' if dark else '#d64a4a'
+            foreground = '#ffb3b3' if dark else '#b42318'
         rect = option.rect.adjusted(9, 7, -9, -7)
         width = min(rect.width(), max(52, option.fontMetrics.horizontalAdvance(text) + 36))
         badge = QRectF(rect.x(), rect.y(), max(0, width), rect.height())
@@ -483,6 +491,7 @@ class StockBadgeDelegate(QStyledItemDelegate):
         font = option.font
         if index.column() == 6 and index.data(Qt.ItemDataRole.DisplayRole) not in ('-', '—', ''):
             font.setBold(True); foreground = '#a8e9ce' if dark else '#075e46'
+            if warning: foreground = '#ffb3b3' if dark else '#b42318'
         painter.setFont(font); painter.setPen(QColor(foreground))
         painter.drawText(badge.adjusted(12, 0, -12, 0), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), option.fontMetrics.elidedText(text, Qt.TextElideMode.ElideRight, max(0, int(width - 24))))
         painter.restore()
@@ -500,15 +509,24 @@ class StockBadgeDelegate(QStyledItemDelegate):
         super().setModelData(editor, model, index)
 
     def createEditor(self, parent, option, index):
-        if index.column() == 5:
+        if index.column() in (5, 7):
             editor = StockDateEdit(parent, dark=self.panel.dark)
+            editor.setAccessibleName({5: 'Start Date', 6: 'Out of Stock By', 7: 'Projection Until'}[index.column()])
             period = forecast_period(self.panel.page.selected_model(self.panel.medication))
             existing = QDate.fromString(index.data(Qt.ItemDataRole.EditRole) or '', 'yyyy-MM-dd')
             initial = existing if existing.isValid() else QDate.currentDate()
-            if period:
+            if period and index.column() == 5:
                 editor.setAccessibleDescription(f'Valid forecast range: {period[0].isoformat()} to {period[1].isoformat()}. Enter a date or open the calendar.')
             editor.setDate(initial)
-            editor.dateChanged.connect(lambda value: self.panel.update_projection(value.toString('yyyy-MM-dd')))
+            if index.column() == 5:
+                editor.dateChanged.connect(lambda value: self.panel.update_projection(value.toString('yyyy-MM-dd')))
+            else:
+                def update_warning(value):
+                    stockout = QDate.fromString(index.siblingAtColumn(6).data() or '', 'yyyy-MM-dd')
+                    warning = stockout.isValid() and value <= stockout
+                    editor.setStyleSheet(('QDateEdit { color: #ffb3b3; background: #512c30; border: 1px solid #f08484; }' if self.panel.dark else 'QDateEdit { color: #b42318; background: #fff0f0; border: 1px solid #d64a4a; }') if warning else '')
+                editor.dateChanged.connect(update_warning)
+                update_warning(editor.date())
             return editor
         editor = GroupedNumberEdit(parent) if index.column() in (1, 3) else super().createEditor(parent, option, index)
         if editor is not None and index.column() < 4:
@@ -564,13 +582,14 @@ class AlertPanel(QFrame):
         self.stock_edit = QPushButton('Edit'); self.stock_edit.setObjectName('stockEdit'); self.stock_edit.setAccessibleName('Edit stock and projection'); self.stock_edit.clicked.connect(self.begin_stock_edit); stock_heading.addWidget(self.stock_edit)
         self.stock_save = QPushButton('Save'); self.stock_save.setObjectName('stockSave'); self.stock_save.setAccessibleName('Save stock and projection'); self.stock_save.clicked.connect(self.save_stock); self.stock_save.hide(); stock_heading.addWidget(self.stock_save)
         self.stock_cancel = QPushButton('Cancel'); self.stock_cancel.setAccessibleName('Cancel stock and projection edits'); self.stock_cancel.clicked.connect(self.cancel_stock_edit); self.stock_cancel.hide(); stock_heading.addWidget(self.stock_cancel)
+        self.projection_reset = QPushButton('Reset'); self.projection_reset.setAccessibleName('Reset manual stock and projection edits'); self.projection_reset.setToolTip('Restore the default stock adjustments and dates. Save to apply.'); self.projection_reset.clicked.connect(self.reset_stock_edits); self.projection_reset.hide(); stock_heading.addWidget(self.projection_reset)
         box.addLayout(stock_heading); self.stock_editing = False
         self.stock_table = QTableWidget(1, len(self.STOCK_KEYS)); self.stock_table.setObjectName('stockTable'); self.stock_table.setAccessibleName('Stock and projection details')
         self.stock_table.setHorizontalHeaderLabels(('Current Stock on Hand (SOH)', 'Qty (minus from SOH)', 'Outstanding PO&SA', 'Ad-hoc Qty Adjustment (+/-)', 'Net SOH', 'Start Date', 'Out of Stock By', 'Projection Until'))
         self.stock_table.verticalHeader().hide(); self.stock_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.stock_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.stock_table.setShowGrid(False); delegate = StockBadgeDelegate(self); self.stock_table.setItemDelegate(delegate)
-        self.stock_table.itemChanged.connect(lambda item: self.update_net_soh() if item.column() < 4 else self.update_projection() if item.column() == 5 else None)
+        self.stock_table.itemChanged.connect(lambda item: self.update_net_soh() if item.column() < 4 else self.update_projection() if item.column() == 5 else self.update_projection_status() if item.column() == 7 else None)
         delegate.closeEditor.connect(lambda *_: self.update_net_soh())
         self.stock_table.verticalHeader().setDefaultSectionSize(48)
         self.stock_table.horizontalHeader().setMinimumSectionSize(145)
@@ -599,7 +618,7 @@ class AlertPanel(QFrame):
         stock_row.addLayout(average_column); box.addLayout(stock_row)
         self.projection_message = label('', 'muted', True); self.projection_message.setMinimumHeight(30)
         self.projection_message.setAccessibleName('Stock projection status'); box.addWidget(self.projection_message)
-        self.stock_table.setToolTip('Forecast consumption is spread evenly across each calendar month. Net SOH includes outstanding PO&SA, assumed available from Start Date. Stock reaching zero at the end of a day is reported on that day. The Request Form includes whole months from stockout through Projection Until.')
+        self.stock_table.setToolTip('Forecast consumption is spread evenly across each calendar month. Net SOH includes outstanding PO&SA, assumed available from Start Date. Stock reaching zero at the end of a day is reported on that day. The Request Form prorates monthly forecasts by inclusive calendar days from stockout through Projection Until.')
         self.picker.currentIndexChanged.connect(self.select_medication)
         self.model.currentIndexChanged.connect(self.select_model)
         self.select_medication()
@@ -638,7 +657,8 @@ class AlertPanel(QFrame):
         form = getattr(self, 'request_form', None)
         if form is None or self.stock_editing: return
         if form.code == self.medication.code:
-            data = {**form.stored_values, **form.values()}
+            data = {**form.stored_values, **form.saved_values}
+            data['projection_until'] = form.stored_values.get('projection_until', '')
         else:
             try:
                 data = json.loads(self.page.settings.value(form.storage_key(self.medication.code), '{}'))
@@ -659,14 +679,46 @@ class AlertPanel(QFrame):
         stock_values = stock_projection_values(data, getattr(self.page, 'past_12_months_report', None),
                                                getattr(self.page, 'past_12_months_path', ''),
                                                matches[0] if len(matches) == 1 else '')
+        self._projection_award = data.get('latest_award', '')
+        self._projection_legal = data.get('legal_status', '')
+        self._projection_override = stock_values['projection_until']
+        effective, reason = effective_projection(self._projection_award, self._projection_legal, '')
+        self._projection_effective = effective.isoformat() if effective else ''
         for col, key in enumerate(self.STOCK_KEYS):
-            value = '' if key == 'net_soh' else stock_values[key]
+            value = '' if key == 'net_soh' else (self._projection_override or self._projection_effective if key == 'projection_until' else stock_values[key])
             item = QTableWidgetItem((group_number(value) if col < 5 else value) if value.strip() else '-')
             item.setData(Qt.ItemDataRole.UserRole, value)
             item.setToolTip(value if value.strip() else 'No value entered')
             if key in self.READ_ONLY_STOCK_KEYS: item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.stock_table.setItem(0, col, item)
         self.update_net_soh()
+        self.update_projection_status()
+
+    def update_projection_status(self):
+        item = self.stock_table.item(0, 7)
+        if not item: return
+        override = item.text().strip() if self.stock_editing and item.text() != self._projection_effective else self._projection_override
+        _, reason = effective_projection(self._projection_award, self._projection_legal, override)
+        text = reason if reason in ('Automatic', 'Manual override') else ('Manual override · ' if override else 'Automatic unavailable · ') + reason
+        item.setToolTip(text); item.setData(Qt.ItemDataRole.AccessibleTextRole, text)
+        self.projection_reset.setVisible(self.stock_editing)
+        self.stock_table.viewport().update()
+
+    def reset_stock_edits(self):
+        if not self.stock_editing: return
+        self.stock_table.clearFocus()
+        self.stock_table.item(0, 1).setText('0')
+        self.stock_table.item(0, 3).setText('0')
+        self.stock_table.item(0, 5).setText(QDate.currentDate().toString('yyyy-MM-dd'))
+        self.reset_projection_date()
+        self.update_net_soh()
+
+    def reset_projection_date(self):
+        if not self.stock_editing: return
+        self._projection_override = ''
+        item = self.stock_table.item(0, 7)
+        item.setText(self._projection_effective)
+        self.update_projection_status()
 
     def update_net_soh(self, edited_column=None, edited_text=None):
         items = [self.stock_table.item(0, col) for col in range(5)]
@@ -690,6 +742,7 @@ class AlertPanel(QFrame):
         item.setText(projected.isoformat() if projected else '-')
         item.setToolTip('Read-only projected stockout date. ' + (message or 'Stock reaches zero on this date.'))
         item.setData(Qt.ItemDataRole.AccessibleTextRole, 'Projected stockout: ' + (projected.isoformat() if projected else message))
+        self.stock_table.viewport().update()
         period = forecast_period(model)
         hint = f'Valid Start Date: {period[0].isoformat()} to {period[1].isoformat()}.' if period else 'Forecast period unavailable.'
         start_item.setToolTip(hint + ' Enter a date or use the calendar picker.')
@@ -701,9 +754,11 @@ class AlertPanel(QFrame):
         self.stock_edit.setVisible(not editing); self.stock_save.setVisible(editing); self.stock_cancel.setVisible(editing)
         self.stock_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.stock_table.setEditTriggers((QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed | QAbstractItemView.EditTrigger.AnyKeyPressed) if editing else QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.projection_reset.setVisible(editing)
         self.stock_table.viewport().update()
 
     def begin_stock_edit(self):
+        self._saved_projection_override = self._projection_override
         self.set_stock_editing(True)
         for col in range(len(self.STOCK_KEYS)):
             if self.STOCK_KEYS[col] not in self.READ_ONLY_STOCK_KEYS:
@@ -721,6 +776,9 @@ class AlertPanel(QFrame):
             item = self.stock_table.item(0, col)
             value = ungroup_number(item.text()) if col < 5 else item.text()
             original = ungroup_number(item.data(Qt.ItemDataRole.UserRole)) if col < 5 else item.data(Qt.ItemDataRole.UserRole)
+            if key == 'projection_until':
+                value = '' if value == self._projection_effective and not self._projection_override else value
+                original = getattr(self, '_saved_projection_override', self._projection_override)
             if value != original: changes[key] = value
         return changes
 
@@ -748,6 +806,14 @@ class AlertPanel(QFrame):
                 QMessageBox.warning(self, 'Could not save', 'Stock and projection changes could not be saved.'); return False
             if form.code == self.medication.code:
                 form.stored_values.update(changes)
+                if 'projection_until' in changes:
+                    form.projection_override = changes['projection_until']
+                    form.saved_projection_override = form.projection_override
+                    form.saved_stored_values['projection_until'] = form.projection_override
+                    form.projection_draft_empty = False
+                    if form.editing and form.edit_snapshot:
+                        form.edit_snapshot['projection_override'] = form.projection_override
+                        form.edit_snapshot['values']['projection_until'] = self.stock_table.item(0, 7).text()
                 form.recalculate(); form.changed()
         self.set_stock_editing(False); self.refresh_stock_table(); self.stock_saved.emit(); self.stock_edit.setFocus(); return True
 
@@ -849,6 +915,8 @@ class AlertsOverlay(QDialog):
         self.request_toast = None
         self.request_form = RequestForm(page, medication, comparison)
         self.request_form.document_completed.connect(self.show_request_toast)
+        self.request_form.document_completed.connect(self.refresh_stock_tables)
+        self.request_form.sources_updated.connect(self.refresh_stock_tables)
         self.request_form.model_selected.connect(self.request_model_changed)
         self.request_form.picker.currentIndexChanged.connect(self.refresh_stock_tables)
         self.tabs.addTab(graph, 'Graph'); self.tabs.addTab(self.request_form, 'Request Form')
@@ -1108,6 +1176,8 @@ class ThresholdDialog(QDialog):
 
 
 class ContractRenewalPage(QWidget):
+    files_ready = Signal()
+
     def __init__(self, parent=None, medications=None, settings=None):
         super().__init__(parent); self.settings = settings or QSettings('Project Conquer', 'Contract Renewal'); self.medications = tuple(() if medications is None else medications)
         self.settings_warning = ''
@@ -1243,6 +1313,8 @@ class ContractRenewalPage(QWidget):
         if self.files_overlay:
             self.files_overlay.update_files(); self.files_overlay.status.setText(f'{Path(path).name} is ready.')
         self.show_toast('File ready', f'{Path(path).name} validated.')
+        if self.validated_path and self.consumption_path and self.past_12_months_path:
+            self.files_ready.emit()
 
     def show_toast(self, title, message, busy=False):
         if self.toast is not None: self.toast.deleteLater()
@@ -1287,6 +1359,12 @@ class ContractRenewalPage(QWidget):
             best_year = max(years, key=lambda y: (comparison_count(y), y))
             self.year.setCurrentIndex(self.year.findData(best_year))
         self.year.blockSignals(False); self.refresh()
+        if self.overlay:
+            for panel in self.overlay.panels:
+                if panel.picker.currentData() in self.by_code:
+                    panel.select_medication()
+            self.overlay.request_form.populate_models()
+            self.overlay.request_form.recalculate()
 
     def baseline_text(self):
         baseline = self.import_baseline

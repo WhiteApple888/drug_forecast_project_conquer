@@ -3,6 +3,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import json
 import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -10,6 +11,11 @@ from PySide6.QtCore import QSettings, QThreadPool
 from PySide6.QtWidgets import QApplication
 from desktop_app.alerts import ForecastModel, Medication
 from desktop_app.ui.request_form import RequestForm
+
+
+def zero_stock_report():
+    return {'revision': 'test', 'months': (), 'records': {
+        '001': {'stock': Decimal(0), 'po': Decimal(0), 'months': {}, 'bad': set()}}}
 
 
 class CalculationFormTests(unittest.TestCase):
@@ -173,9 +179,10 @@ class CalculationFormTests(unittest.TestCase):
             settings = QSettings(str(Path(directory) / 'settings.ini'), QSettings.Format.IniFormat)
             medication = Medication('1-Drug', 'Drug', None, {}, (ForecastModel('tsb', 1, {2028: (40,)}),))
             page = SimpleNamespace(settings=settings, validated_path='source.xlsx', by_code={medication.code: medication}, selections={}, validated_rows=[(('A', 'Drug', '001'), '1')])
+            page.past_12_months_report = zero_stock_report()
             with patch('desktop_app.ui.request_form.QThreadPool.globalInstance'):
                 form = RequestForm(page, medication)
-                form.load(form.code, {'out_stock': 'Jan 2028', 'projection_until': 'Jan 2028',
+                form.load(form.code, {'start_date': '2028-01-01', 'projection_until': '2028-01-31',
                     'original_qty': '100', 'previous_qty': '25', 'price': '12.50', 'pack_size': '10',
                     'ata_original_qty': '999'})
                 form.set_editing(True)
@@ -213,9 +220,10 @@ class CalculationFormTests(unittest.TestCase):
             model = ForecastModel('tsb', 1.0, {2028: (11, 14, 15)})
             medication = Medication('1-Drug', 'Drug', None, {}, (model,))
             page = SimpleNamespace(settings=settings, validated_path='source.xlsx', by_code={medication.code: medication}, selections={}, validated_rows=[(('A', 'Drug', '001'), '1')])
+            page.past_12_months_report = zero_stock_report()
             with patch('desktop_app.ui.request_form.load_request_sources', return_value=({}, [])), patch('desktop_app.ui.request_form.load_plant_parameters', return_value=({'TPHD': [('001', {'mrp': 'PD', 'lot': '15'})]}, [])):
                 form = RequestForm(page, medication)
-                settings.setValue(form.storage_key(medication.code), json.dumps({'out_stock':'Jan 2028', 'projection_until':'Mar 2028', 'pack_size':'10', 'price':'1.25', 'additional_qty':'25', 'other_legacy':'kept'}))
+                settings.setValue(form.storage_key(medication.code), json.dumps({'start_date':'2028-01-01', 'projection_until':'2028-03-31', 'pack_size':'10', 'price':'1.25', 'additional_qty':'25', 'other_legacy':'kept'}))
                 form.load(medication.code); QThreadPool.globalInstance().waitForDone(); self.app.processEvents()
                 self.assertEqual(form.edits['additional_qty'].text(), '25')
                 self.assertEqual(form.edits['packs'].text(), '3')
@@ -246,9 +254,10 @@ class CalculationFormTests(unittest.TestCase):
             model = ForecastModel('tsb', 1.0, {2028: (11, 14, 15)})
             medication = Medication('1-Drug', 'Drug', None, {}, (model,))
             page = SimpleNamespace(settings=settings, validated_path='source.xlsx', by_code={medication.code: medication}, selections={}, validated_rows=[(('A', 'Drug', '001'), '1')])
+            page.past_12_months_report = zero_stock_report()
             with patch('desktop_app.ui.request_form.load_request_sources', return_value=({'uom': 'tablet'}, [])), patch('desktop_app.ui.request_form.load_plant_parameters', return_value=({'TPHD': [('001', {'mrp': 'PD', 'lot': '15'})]}, [])):
                 form = RequestForm(page, medication)
-                settings.setValue(form.storage_key(form.code), json.dumps({'out_stock': 'Jan 2028', 'projection_until': 'Mar 2028', 'pack_size': '10', 'price': '2', 'packs': '99', 'sa_value': '999', '_calculation_overrides': ['packs', 'sa_value']}))
+                settings.setValue(form.storage_key(form.code), json.dumps({'start_date': '2028-01-01', 'projection_until': '2028-03-31', 'pack_size': '10', 'price': '2', 'packs': '99', 'sa_value': '999', '_calculation_overrides': ['packs', 'sa_value']}))
                 form.load(form.code); QThreadPool.globalInstance().waitForDone(); self.app.processEvents()
                 self.assertEqual((form.edits['packs'].text(), form.edits['sa_value'].text()), ('4', '$8.00'))
                 self.assertTrue(form.edits['uom'].property('autoPopulated'))
@@ -304,20 +313,21 @@ class CalculationFormTests(unittest.TestCase):
             models = (ForecastModel('tsb', 1, {2028: (11, 14, 15)}), ForecastModel('random_forest', 2, {2028: (5, 5, 5)}))
             medication = Medication('1-Drug', 'Drug', None, {}, models)
             page = SimpleNamespace(settings=settings, validated_path='source.xlsx', by_code={medication.code: medication}, selections={}, validated_rows=[(('A', 'Drug', '001'), '1')])
+            page.past_12_months_report = zero_stock_report()
             def set_model(code, name):
                 if name: page.selections[code] = name
                 else: page.selections.pop(code, None)
             page.set_model = set_model
             with patch('desktop_app.ui.request_form.load_request_sources', return_value=({}, [])), patch('desktop_app.ui.request_form.load_plant_parameters', return_value=({'TPHD': [('001', {'mrp': 'ND'})]}, [])):
                 form = RequestForm(page, medication)
-                settings.setValue(form.storage_key(medication.code), json.dumps({'out_stock':'Jan 2028', 'projection_until':'Mar 2028', 'pack_size':'10', 'price':'1'}))
+                settings.setValue(form.storage_key(medication.code), json.dumps({'start_date':'2028-01-01', 'projection_until':'2028-03-31', 'pack_size':'10', 'price':'1'}))
                 form.load(medication.code); QThreadPool.globalInstance().waitForDone(); self.app.processEvents()
                 self.assertEqual(form.edits['additional_qty'].text(), '40')
                 form.model_picker.setCurrentIndex(form.model_picker.findData('random_forest'))
                 self.assertEqual(form.edits['additional_qty'].text(), '20')
                 form.set_editing(True); form.edits['pack_size'].setText('6')
                 self.assertEqual(form.edits['additional_qty'].text(), '18')
-                form.stored_values['projection_until'] = 'Apr 2028'; form.recalculate()
+                form.projection_override = '2028-04-30'; form.recalculate()
                 self.assertEqual(form.edits['additional_qty'].placeholderText(), 'Unavailable')
                 self.assertIn('missing', form.calculation_status.text())
                 form.close()

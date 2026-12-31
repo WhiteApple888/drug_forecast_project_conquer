@@ -392,19 +392,21 @@ class RequestDocumentTests(unittest.TestCase):
         self.page.past_12_months_report = report
         self.page.past_12_months_path = 'report.xlsx'
         self.form.stored_values.update({'excluded_soh': '-100', 'outstanding_po_sa': '2.5',
-                                        '_po_report_revision': 'report-v1', 'start_date': 'Jan 2028',
-                                        'out_stock': '', 'projection_until': 'Mar 2028'})
+                                        '_po_report_revision': 'report-v1', 'start_date': '2028-01-01',
+                                        'out_stock': ''})
+        self.form.projection_override = '2028-03-31'
+        self.form.recalculate()
         self.form.changed()
         path = self.directory / 'stock.json'; self.assertTrue(self.save_as(path))
         data = json.loads(path.read_text())
         self.assertEqual(data['stock_projection'], {
             'stock_balance': '86516.125', 'excluded_soh': '-100', 'outstanding_po_sa': '2.5',
-            'ad_hoc_qty_adjustment': '0', 'net_soh': '86418.625', 'start_date': 'Jan 2028',
-            'out_stock': '', 'projection_until': 'Mar 2028'})
+            'ad_hoc_qty_adjustment': '0', 'net_soh': '86418.625', 'start_date': '2028-01-01',
+            'out_stock': '', 'projection_until': '2028-03-31'})
         self.assertEqual(data['outstanding_po_sa'], '2.5')
         self.assertEqual(data['_po_report_revision'], 'report-v1')
         self.assertTrue(self.load(path))
-        self.assertEqual(self.form.stored_values['start_date'], 'Jan 2028')
+        self.assertEqual(self.form.stored_values['start_date'], '2028-01-01')
         report['records']['001']['stock'] = Decimal('86520')
         self.assertTrue(self.form.save())
         data = json.loads(path.read_text())

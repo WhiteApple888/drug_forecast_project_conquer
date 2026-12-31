@@ -18,12 +18,13 @@ from ..widgets.common import card_layout, label, GroupedNumberEdit, ungroup_numb
 from ..renewal_sources import SOURCE_KEYS, load_request_sources
 from ..renewal_consumption import STOCK_KEYS, stock_projection_values, project_stockout
 from ..plant_parameters import FIELDS, PLANTS, PLANT_KEYS, load_plant_parameters
+from ..projection_dates import effective_projection, order_period
 from ..request_calculations import calculate, calculate_ata, calculate_ata_letter, choose_model, sourcing_reminder
 from ..forecast_models import MODEL_LABELS
 
 CALCULATED_KEYS = ('additional_qty', 'lots', 'packs', 'sa_value')
 OVERRIDEABLE_KEYS = ('additional_qty', 'lots')
-READ_ONLY_CALCULATED_KEYS = frozenset(('packs', 'sa_value'))
+READ_ONLY_CALCULATED_KEYS = frozenset(('packs', 'sa_value', 'start_order'))
 GROUPED_NUMBER_KEYS = frozenset(('additional_qty', 'lots', 'price', 'pack_size', 'packs',
                                  'original_qty', 'previous_qty', 'allowance',
                                  'ata_original_qty', 'ata_previous_qty', 'ata_new_qty', 'ata_total_ext_qty', 'ata_total_qty'))
@@ -426,6 +427,16 @@ class RequestLayout(QWidget):
             CompactCard('PRICING & PACK INFO', ('price', 'pack_size', 'bonus', 'packs', 'sa_value'), edits),
             remarks,
         ]
+        self.start_order_caption = self.cards[0].grid.itemAtPosition(1, 0).widget()
+        self.start_order_status = label('', 'muted', True)
+        self.start_order_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.cards[0].layout().addWidget(self.start_order_status)
+        self.start_order_previous = label('', 'muted', True)
+        self.start_order_previous.setTextFormat(Qt.TextFormat.PlainText)
+        self.start_order_previous.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        self.cards[0].layout().addWidget(self.start_order_previous)
+        add_compact_fields(self.cards[0].layout(), ('projection_until',), edits)
+        self.projection_status = label('', 'muted', True); self.cards[0].layout().addWidget(self.projection_status)
         pricing_grid = self.cards[1].grid
         self.reminder_caption = label('Reminder', 'muted', True)
         self.reminder = ReminderField()
@@ -434,7 +445,6 @@ class RequestLayout(QWidget):
         for key in SOURCE_KEYS: edits[key].setPlaceholderText('-')
         self.uom_status = label('', 'muted', True)
         self.uom_status.setTextFormat(Qt.TextFormat.PlainText)
-        self.cards[0].layout().addWidget(self.uom_status)
         ata = grid_card('ATA VALUE FOR ADDITIONAL QUANTITY', ('', 'Qty', 'Value ($)', '% of UV'), ata_rows, edits, rules_badge,
                         ('contract_number', 'original_qty', 'previous_qty'))
         add_compact_fields(ata.layout(), ('allowance', 'ata_letter'), edits)
@@ -551,6 +561,7 @@ class ContractActionSwitch(QTabBar):
 
 class RequestForm(QWidget):
     model_selected = Signal(str, str)
+    sources_updated = Signal()
     document_completed = Signal(str, str)
     def __init__(self, page, medication, comparison=False):
         super().__init__(); self.page = page; self.edits = {}; self.loading = False; self.dirty = False
@@ -576,7 +587,8 @@ class RequestForm(QWidget):
         self.calculation_detail = label('', 'muted', True)
         self.calculation_status = label('', 'muted', True)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.content = RequestLayout(self.edits); scroll.setWidget(self.content); root.addWidget(scroll, 1)
+        self.content = RequestLayout(self.edits)
+        scroll.setWidget(self.content); root.addWidget(scroll, 1)
         self.action_picker.currentChanged.connect(self.action_changed)
         actions = QHBoxLayout(); self.status = label('', 'muted', True); actions.addWidget(self.status, 1)
         self.edit_button = QPushButton('Edit'); self.edit_button.setObjectName('stockEdit'); self.edit_button.clicked.connect(lambda: self.set_editing(True)); actions.addWidget(self.edit_button)
@@ -604,6 +616,9 @@ class RequestForm(QWidget):
     def field_changed(self, key):
         if self.loading: return
         if getattr(self, 'editing', False): self.edit_touched.add(key)
+        if key == 'projection_until':
+            self.projection_override = self.edits[key].text()
+            self.projection_draft_empty = not self.projection_override
         if key in OVERRIDEABLE_KEYS: self.overrides[key] = ungroup_number(self.edits[key].text())
         if key in SOURCE_KEYS:
             edit = self.edits[key]
@@ -615,7 +630,7 @@ class RequestForm(QWidget):
 
     def changed(self, *_):
         if not self.loading:
-            self.dirty = any(value != self.saved_values.get(key) for key, value in self.values().items() if key not in CALCULATED_KEYS and key not in ATA_CALCULATED_KEYS and key != 'ata_letter') or self.overrides != self.saved_overrides or self.source_overrides != self.saved_source_overrides or self.action_picker.currentData() != self.saved_action or (self.model_picker.currentData() or '') != self.saved_model or any(self.stored_values.get(key) != self.saved_stored_values.get(key) for key in self.stored_values if key not in self.edits and not key.startswith('_'))
+            self.dirty = any(value != self.saved_values.get(key) for key, value in self.values().items() if key not in CALCULATED_KEYS and key not in ATA_CALCULATED_KEYS and key not in ('ata_letter', 'projection_until', 'start_order')) or self.projection_override != self.saved_projection_override or self.projection_draft_empty or self.overrides != self.saved_overrides or self.source_overrides != self.saved_source_overrides or self.action_picker.currentData() != self.saved_action or (self.model_picker.currentData() or '') != self.saved_model or any(self.stored_values.get(key) != self.saved_stored_values.get(key) for key in self.stored_values if key not in self.edits and not key.startswith('_'))
             self.status.setText('Unsaved changes' if self.dirty else '')
 
     def set_editing(self, editing):
@@ -623,11 +638,11 @@ class RequestForm(QWidget):
             self.edit_snapshot = {'values': self.values(), 'overrides': dict(self.overrides),
                                   'source_overrides': set(self.source_overrides), 'source_touched': set(self.source_touched),
                                   'source_keys': set(self.source_values), 'pending': set(self.legacy_source_pending),
-                                  'model': self.model_picker.currentData() or ''}
+                                  'model': self.model_picker.currentData() or '', 'projection_override': self.projection_override}
             self.edit_touched = set()
         self.editing = editing
         if not editing: self.edit_snapshot = None
-        for key, edit in self.edits.items(): edit.setReadOnly(not editing or key in PLANT_KEYS or key in READ_ONLY_CALCULATED_KEYS or key in ATA_CALCULATED_KEYS or key == 'ata_letter')
+        for key, edit in self.edits.items(): edit.setReadOnly(not editing or key in PLANT_KEYS or key in READ_ONLY_CALCULATED_KEYS or key in ATA_CALCULATED_KEYS or key in ('ata_letter', 'projection_until'))
         self.action_picker.setEnabled(True)
         self.edit_button.setVisible(not editing)
         self.cancel_button.setVisible(editing)
@@ -659,6 +674,8 @@ class RequestForm(QWidget):
                 if key in snapshot['source_touched']: self.source_touched.add(key)
                 else: self.source_touched.discard(key)
         self.overrides = dict(snapshot['overrides'])
+        self.projection_override = snapshot['projection_override']
+        self.projection_draft_empty = False
         previous_model = snapshot['model']
         model_changed = (self.model_picker.currentData() or '') != previous_model
         if model_changed:
@@ -686,7 +703,14 @@ class RequestForm(QWidget):
         # Retain manual text from older documents while showing the calculated result.
         if data.get('ata_letter') and data.get('_ata_letter_override', True):
             data.setdefault('_ata_letter_previous_text', data['ata_letter'])
+        if data.get('start_order') and not data.get('_start_order_calculated', False):
+            data.setdefault('_start_order_previous_text', data['start_order'])
+        self.saved_start_order = data.get('start_order', '')
+        previous = data.get('_start_order_previous_text', '')
+        self.content.start_order_previous.setText(f'Previous manual value: {previous}' if isinstance(previous, str) and previous else '')
         self.stored_values = data
+        self.projection_draft_empty = False
+        self.projection_override = data.get('projection_until', '') if isinstance(data.get('projection_until', ''), str) else ''
         self.saved_action = data.get('_contract_action') if data.get('_contract_action') in ('renewal', 'extension') else ('extension' if data else 'renewal')
         self.action_picker.blockSignals(True); self.action_picker.setCurrentIndex(self.action_picker.findData(self.saved_action)); self.action_picker.blockSignals(False)
         self.content.set_mode(self.saved_action)
@@ -700,6 +724,7 @@ class RequestForm(QWidget):
         metadata = data.get('_calculation_overrides')
         self.overrides = {key: ungroup_number(data[key]) for key in OVERRIDEABLE_KEYS if isinstance(data.get(key), str) and ((key in metadata) if isinstance(metadata, list) else bool(data[key]))}
         self.saved_overrides = dict(self.overrides)
+        self.saved_projection_override = self.projection_override
         self.loading = True
         for key, edit in self.edits.items():
             value = '' if key in PLANT_KEYS else data.get(key, ''); value = value if isinstance(value, str) else ''
@@ -777,9 +802,11 @@ class RequestForm(QWidget):
         self.recalculate()
         self.update_field_origins(); self.changed()
         if self.dirty: self.status.setText('Unsaved changes')
+        self.sources_updated.emit()
 
     def action_changed(self):
         self.content.set_mode(self.action_picker.currentData())
+        self.recalculate()
         self.changed()
 
     def populate_models(self):
@@ -802,6 +829,13 @@ class RequestForm(QWidget):
         self.model_selected.emit(self.code, selected)
         self.recalculate(); self.changed()
 
+    def reset_projection(self):
+        if not self.editing: return
+        self.edit_touched.add('projection_until')
+        self.projection_override = ''
+        self.projection_draft_empty = False
+        self.recalculate(); self.changed()
+
     def reset_calculation(self, key):
         if getattr(self, 'editing', False) and key in self.overrides: self.edit_touched.add(key)
         self.overrides.pop(key, None); self.recalculate(); self.update_field_origins(); self.changed()
@@ -815,7 +849,7 @@ class RequestForm(QWidget):
         self.edit_touched.update(self.overrides)
         self.overrides.clear(); self.loading = True
         for key, edit in self.edits.items():
-            if key in SOURCE_KEYS or key in PLANT_KEYS or key in CALCULATED_KEYS or key in ATA_CALCULATED_KEYS or key == 'ata_letter': continue
+            if key in SOURCE_KEYS or key in PLANT_KEYS or key in CALCULATED_KEYS or key in ATA_CALCULATED_KEYS or key in ('ata_letter', 'projection_until', 'start_order'): continue
             value = edit.toPlainText() if isinstance(edit, QPlainTextEdit) else edit.text()
             if not value: continue
             self.edit_touched.add(key)
@@ -825,13 +859,14 @@ class RequestForm(QWidget):
 
     def update_field_origins(self):
         for key, edit in self.edits.items():
-            automatic = key in ATA_CALCULATED_KEYS or key == 'ata_letter' or (key in CALCULATED_KEYS and key not in self.overrides) or (key in SOURCE_KEYS and key not in self.source_overrides)
+            automatic = key in ATA_CALCULATED_KEYS or key in ('ata_letter', 'start_order') or (key in CALCULATED_KEYS and key not in self.overrides) or (key in SOURCE_KEYS and key not in self.source_overrides)
             if edit.property('autoPopulated') != automatic:
                 edit.setProperty('autoPopulated', automatic)
                 edit.style().unpolish(edit); edit.style().polish(edit); edit.update()
             description = 'Mapped or calculated value.' if automatic else ''
             if key in READ_ONLY_CALCULATED_KEYS or key in ATA_CALCULATED_KEYS or key == 'ata_letter': description += ' Calculated automatically and read-only.'
             if key in CALCULATED_KEYS: description += ' ' + edit.toolTip()
+            if key == 'start_order': description += ' ' + edit.toolTip()
             edit.setAccessibleDescription(description.strip())
 
     def recalculate(self):
@@ -843,7 +878,30 @@ class RequestForm(QWidget):
                                         getattr(self.page, 'past_12_months_path', ''), matches[0] if len(matches) == 1 else '')
         projection_model = getattr(self.page, 'selected_model', lambda med: choose_model(med, self.model_picker.currentData() or ''))(medication) if medication else None
         projected, projection_issue = project_stockout(projection_model, stock['start_date'], stock['net_soh'])
-        start = projected.isoformat() if projected else ''; end = self.stored_values.get('projection_until', '')
+        start = projected.isoformat() if projected else ''
+        award = self.edits['latest_award'].toPlainText()
+        legal = self.edits['legal_status'].toPlainText()
+        effective, projection_status = effective_projection(award, legal, self.projection_override)
+        if self.projection_draft_empty:
+            effective, projection_status = None, 'Enter a complete projection date or use the automatic date.'
+        end = effective.isoformat() if effective else ''
+        self.loading = True
+        self.edits['projection_until'].setText(self.projection_override if self.projection_draft_empty else self.projection_override or end)
+        self.edits['projection_until'].setPlaceholderText('Unavailable')
+        self.loading = False
+        self.content.projection_status.setText(projection_status if projection_status in ('Automatic', 'Manual override') else ('Manual override · ' if self.projection_override or self.projection_draft_empty else 'Automatic unavailable · ') + projection_status)
+        action = self.action_picker.currentData()
+        title = 'New SA period' if action == 'renewal' else 'Start order by'
+        self.content.start_order_caption.setText(title + ' · calculated')
+        self.edits['start_order'].setAccessibleName(title + ' · calculated')
+        order, order_detail = order_period(action, projected, effective, getattr(self, 'final_codes', []), self.plant_values.get('TPHD', []))
+        if not projected and projection_issue and 'stock-out' in order_detail:
+            order_detail += ' ' + projection_issue
+        self.loading = True
+        self.edits['start_order'].setText(order or 'Unavailable')
+        self.edits['start_order'].setToolTip(order_detail)
+        self.loading = False
+        self.content.start_order_status.setText(('Calculated · ' if order else 'Unavailable · ') + order_detail)
         rows = self.plant_values.get('TPHD', []) if len(getattr(self, 'final_codes', [])) <= 1 else []
         results, reasons = calculate(model, start, end, self.edits['pack_size'].text(), self.edits['price'].text(), [row[1] for row in rows], self.overrides, len(getattr(self, 'final_codes', [])) > 1)
         reminder, colour = sourcing_reminder(results['sa_value'])
@@ -853,7 +911,7 @@ class RequestForm(QWidget):
             reminder_field.setProperty('reminderColour', colour)
             reminder_field.style().unpolish(reminder_field); reminder_field.style().polish(reminder_field); reminder_field.update()
         model_text = f"{MODEL_LABELS.get(model.name, model.name)} · RMSE {model.rmse}" if model else 'Model unavailable'
-        self.calculation_detail.setText(f'{projection_issue + " · " if projection_issue else ""}{model_text} · Period: {start or "?"} to {end or "?"} (inclusive months). Forecast and pack size must use the same units; quantity rounds up to whole packs.')
+        self.calculation_detail.setText(f'{projection_issue + " · " if projection_issue else ""}{model_text} · Period: {start or "?"} to {end or "?"} (inclusive days; monthly forecasts prorated by calendar days). Forecast and pack size must use the same units; quantity rounds up to whole packs.')
         self.calculation_status.setText(' · '.join(f'{title}: {"Override" if key in self.overrides else "Calculated" if results[key] is not None else "Unavailable"} ({reasons[key]})' for key, title in (('additional_qty', 'Quantity'), ('lots', 'Lots'), ('packs', 'Packs'), ('sa_value', 'SA value'))))
         self.loading = True
         for key in CALCULATED_KEYS:
@@ -871,7 +929,7 @@ class RequestForm(QWidget):
                 edit.setPlaceholderText('Unavailable' if value is None else '')
             detail = ('Override · ' if key in self.overrides else 'Calculated · ') + reasons[key]
             if key == 'additional_qty':
-                detail += f' Period: {start or "?"} to {end or "?"} (inclusive months). Forecast and pack size must use the same units; quantity rounds up to whole packs.'
+                detail += f' Period: {start or "?"} to {end or "?"} (inclusive days; monthly forecasts prorated by calendar days). Forecast and pack size must use the same units; quantity rounds up to whole packs.'
             edit.setToolTip(detail)
         ata = calculate_ata(self.edits['original_qty'].text(), self.edits['previous_qty'].text(),
                             results['additional_qty'], self.edits['price'].text(), self.edits['pack_size'].text())
@@ -898,6 +956,7 @@ class RequestForm(QWidget):
         data['_source_overrides'] = sorted(self.source_overrides)
         data['_source_origin_pending'] = sorted(self.legacy_source_pending - self.source_touched)
         data['_contract_action'] = self.action_picker.currentData()
+        data['_start_order_calculated'] = True
         for key in CALCULATED_KEYS:
             if key not in self.overrides: data.pop(key, None)
         for key, value in current.items():
@@ -936,7 +995,9 @@ class RequestForm(QWidget):
     def _save_to(self, path, save_as):
         current = self.values()
         legacy = self._legacy_values(current)
+        legacy['projection_until'] = self.projection_override
         data = dict(self.document_extra); data.update(legacy); data.update(current)
+        data['projection_until'] = self.projection_override
         existing_snapshot = self.document_extra.get('stock_projection', data.get('stock_projection', {}))
         if not isinstance(existing_snapshot, dict):
             QMessageBox.warning(self, 'Could not save request', 'The existing stock_projection value is not an object. Preserve or rename it before saving.')
@@ -949,6 +1010,8 @@ class RequestForm(QWidget):
         medication = self.page.by_code.get(self.code)
         projected, _ = project_stockout(getattr(self.page, 'selected_model', lambda med: choose_model(med, self.model_picker.currentData() or ''))(medication) if medication else None, stock['start_date'], stock['net_soh'])
         stock['out_stock'] = projected.isoformat() if projected else ''
+        effective, _ = effective_projection(self.edits['latest_award'].toPlainText(), self.edits['legal_status'].toPlainText(), self.projection_override)
+        stock['projection_until'] = self.projection_override or (effective.isoformat() if effective else '')
         legacy['out_stock'] = stock['out_stock']
         data['out_stock'] = stock['out_stock']
         data.pop('stock_projection', None)
@@ -963,9 +1026,9 @@ class RequestForm(QWidget):
                     _forecast_model=self.model_picker.currentData() or '', final_code=self.final_codes)
         changes = []
         for key, value in current.items():
-            previous = self.saved_values.get(key, '')
+            previous = self.saved_start_order if key == 'start_order' else self.saved_values.get(key, '')
             if value != previous:
-                kind = 'calculated' if key in ATA_CALCULATED_KEYS or key == 'ata_letter' or (key in CALCULATED_KEYS and key not in self.overrides) else 'user'
+                kind = 'calculated' if key in ATA_CALCULATED_KEYS or key in ('ata_letter', 'start_order') or (key in CALCULATED_KEYS and key not in self.overrides) else 'user'
                 changes.append({'field': key, 'previous': previous, 'new': value, 'origin': kind})
         previous_stock = self.document_extra.get('stock_projection')
         for key, value in self.stored_values.items():
@@ -1003,7 +1066,8 @@ class RequestForm(QWidget):
         self.page.settings.setValue('request_forms/last_directory', str(path.parent)); self.page.settings.sync()
         self.document_path = path; self.document_digest = hashlib.sha256(payload).hexdigest()
         self.document_extra = data; self.document_history = data['_change_log']; self.filename.setText(str(path))
-        self.stored_values = legacy; self.saved_stored_values = dict(legacy); self.saved_values = current; self.saved_overrides = dict(self.overrides); self.saved_source_overrides = set(self.source_overrides); self.saved_action = self.action_picker.currentData(); self.saved_model = self.model_picker.currentData() or ''; self.dirty = False
+        self.stored_values = legacy; self.saved_stored_values = dict(legacy); self.saved_values = current; self.saved_projection_override = self.projection_override; self.saved_overrides = dict(self.overrides); self.saved_source_overrides = set(self.source_overrides); self.saved_action = self.action_picker.currentData(); self.saved_model = self.model_picker.currentData() or ''; self.dirty = False
+        self.saved_start_order = current['start_order']
         self.legacy_source_pending.difference_update(self.source_touched); self.source_touched.clear()
         self.status.setText('Request form saved.' if self.page.settings.status() == QSettings.Status.NoError else 'JSON saved; application settings could not be updated.')
         self.set_editing(False)

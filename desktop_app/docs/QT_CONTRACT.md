@@ -19,6 +19,8 @@ MainWindow
 
 Load Latest loads the active saved forecasts for the implemented models, and both forecast actions are disabled during background work.
 
+Contract Renewal emits a files-ready signal after all three selected inputs validate, including when a valid input is replaced. MainWindow queues the same Load Latest operation on the existing local forecast worker, coalesces requests while another model or warehouse task is active, and keeps the user on the current page. Results and errors use the existing forecast and status paths; missing active forecasts are reported instead of running a new forecast.
+
 
 Each compact comparison panel places the total for its selected loaded forecast beside the chart and hides it when no forecast is available. Unmodified charts grow to fill available vertical space; multiple rows share that space and scroll when their minimum heights exceed it.
 
@@ -200,3 +202,5 @@ calculated snapshot values do not override the live report when loading. Existin
 source and continue to support stock editing. Local JSON files are read and
 atomically written on the UI thread; workbook and plant loading remain in the
 existing thread pool.
+
+The request form owns the calculated Start order by / New SA period field. Its existing forecast stock-out calculation, effective projection date and asynchronous TPHD MRP load feed a calendar-only calculation on every relevant refresh; no additional work runs in the UI thread. The result is read-only in both edit states and includes a visible explanation or a reason it is unavailable. Legacy manual text remains visible and is retained in request documents, while saved calculated results and change history identify their origin.

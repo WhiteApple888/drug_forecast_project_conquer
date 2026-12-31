@@ -1,5 +1,19 @@
 QWidget { background: #f8fafb; color: #182326; font-family: "Geist"; font-size: 13px; }
 QMainWindow, QScrollArea, QScrollArea > QWidget > QWidget, QStackedWidget { background: #f8fafb; }
+/* Keep native scrolling, with a quiet track and a larger draggable gutter. */
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal { background: #a9bcb6; border: 2px solid transparent; border-radius: 5px; }
+QScrollBar::handle:vertical { min-height: 32px; }
+QScrollBar::handle:horizontal { min-width: 32px; }
+QScrollBar::handle:hover { background: #78968d; }
+QScrollBar::handle:pressed { background: #5f8076; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+QScrollBar::add-page, QScrollBar::sub-page, QAbstractScrollArea::corner { background: transparent; }
+QFrame#sidebar QScrollBar::handle { background: #67736f; }
+QFrame#sidebar QScrollBar::handle:hover { background: #91a19b; }
+QFrame#sidebar QScrollBar::handle:pressed { background: #b0c0ba; }
 QFrame#sidebar { background: #080909; border-right: 1px solid #242526; }
 QFrame#header { background: #ffffff; border-bottom: 1px solid #e6e9eb; }
 QFrame#card { background: #ffffff; border: 1px solid #e6e9eb; border-radius: 10px; }
@@ -145,10 +159,6 @@ QWidget#modelSettingsContent QRadioButton { background: transparent; spacing: 8p
 QPushButton#modelSettingsClose { min-width: 34px; max-width: 34px; min-height: 34px; max-height: 34px; padding: 0; border-radius: 9px; font-size: 18px; }
 QWidget#modelSettingsContent QRadioButton::indicator { width: 14px; height: 14px; border-radius: 8px; border: 1px solid #a9bcb6; background: #ffffff; }
 QWidget#modelSettingsContent QRadioButton::indicator:checked { border: 5px solid #0d9275; background: #ffffff; width: 6px; height: 6px; }
-QScrollArea#modelSettingsScroll QScrollBar:vertical { width: 8px; background: transparent; margin: 0; }
-QScrollArea#modelSettingsScroll QScrollBar::handle:vertical { background: #a9bcb6; border-radius: 4px; min-height: 32px; }
-QScrollArea#modelSettingsScroll QScrollBar::add-line:vertical, QScrollArea#modelSettingsScroll QScrollBar::sub-line:vertical { height: 0; }
-QScrollArea#modelSettingsScroll QScrollBar::add-page:vertical, QScrollArea#modelSettingsScroll QScrollBar::sub-page:vertical { background: transparent; }
 
 QListWidget#preparationHistory { background: #ffffff; border: 1px solid #d8e3df; border-radius: 8px; outline: 0; }
 QListWidget#preparationHistory::item { padding: 14px; border-bottom: 1px solid #e1e9e6; }

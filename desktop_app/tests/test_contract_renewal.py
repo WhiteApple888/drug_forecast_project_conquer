@@ -6,9 +6,10 @@ from desktop_app.alert_inputs import load_consumption
 from desktop_app.ui.main_window import MainWindow
 
 
-def test_renewal_navigation_and_controls(tmp_path):
+def test_renewal_navigation_and_controls(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     window = MainWindow()
+    monkeypatch.setattr(window, '_start_local', lambda *args: True)
     window.show()
     app.processEvents()
     renewal, alerts = window.contract_renewal, window.alerts
@@ -42,6 +43,39 @@ def test_renewal_navigation_and_controls(tmp_path):
     renewal.files_overlay.reject()
     renewal.open_row(renewal.proxy.index(0, 0))
     assert renewal.overlay is not None
+    renewal.set_forecasts({})
+    assert not renewal.overlay.panels[0].medication.models
+    renewal.set_forecasts({'tsb': {'1-First': result}})
+    assert renewal.overlay.panels[0].medication.models
+    assert renewal.overlay.request_form.model_picker.count() > 1
     renewal.overlay.reject()
     app.processEvents()
     window.close()
+
+
+def test_renewal_files_queue_saved_forecast_loading(tmp_path, monkeypatch):
+    from unittest.mock import PropertyMock, patch
+    from desktop_app.fitting import LocalForecastController
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    calls = []
+    monkeypatch.setattr(window, '_start_local', lambda operation, inputs: calls.append((operation, inputs)) or True)
+    renewal = window.contract_renewal
+    renewal.file_loaded(None, 'validated', 'preparation.xlsx', [], '')
+    renewal.file_loaded(None, 'consumption', 'actual.csv', {}, '')
+    assert calls == []
+    with patch.object(LocalForecastController, 'busy', new_callable=PropertyMock, return_value=True):
+        renewal.file_loaded(None, 'past_12_months', 'report.xlsx', {'months': (), 'records': {}}, '')
+        assert calls == []
+        assert window._renewal_forecast_pending
+    window._local_stopped()
+    assert [call[0] for call in calls] == ['load_forecasts']
+    assert window._renewal_forecast_loading
+    assert not window._renewal_forecast_pending
+    window._local_stopped()
+    assert len(calls) == 1
+    renewal.file_loaded(None, 'past_12_months', 'bad.xlsx', None, 'Invalid report')
+    assert len(calls) == 1
+    window.close()
+    app.processEvents()

@@ -1,5 +1,8 @@
 """Calculations for a request, using calendar months and decimal quantities."""
 from datetime import datetime
+from calendar import monthrange
+from fractions import Fraction
+from .projection_dates import parse_projection_date
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 from math import isfinite
 import re
@@ -104,8 +107,10 @@ def calculate_ata_letter(original, previous, new, price, pack):
 
 def calculate(model, start, end, pack, price, tpparams, overrides, ambiguous_items=False):
     results = {}; reasons = {}
-    first, last = month(start), month(end)
-    months = last - first + 1 if first is not None and last is not None and last >= first else None
+    start_date, end_date = parse_projection_date(start), parse_projection_date(end)
+    first = start_date.year * 12 + start_date.month - 1 if start_date else None
+    last = end_date.year * 12 + end_date.month - 1 if end_date else None
+    months = last - first + 1 if first is not None and last is not None and end_date >= start_date else None
     pack_num = number(pack, positive=True); price_num = number(price)
     def store(key, calculated, reason):
         if key in overrides:
@@ -125,17 +130,27 @@ def calculate(model, start, end, pack, price, tpparams, overrides, ambiguous_ite
             series = model.years.get(year, ())
             val = number(series[index]) if index < len(series) and series[index] is not None else None
             if val is None: break
-            values.append(val)
+            days = monthrange(year, index + 1)[1]
+            lo = start_date.day if n == first else 1
+            hi = end_date.day if n == last else days
+            values.append(Fraction(val) * (hi - lo + 1) / days)
         if len(values) != months: issue = 'Forecast is missing or invalid for one or more required months.'
-        else: total = (sum(values, Decimal(0)) / pack_num).to_integral_value(rounding=ROUND_CEILING) * pack_num
-    store('additional_qty', total, issue or 'Calculated: forecast rounded up to a pack multiple.')
+        else:
+            packs = sum(values, Fraction(0)) / Fraction(pack_num)
+            total = Decimal(-(-packs.numerator // packs.denominator)) * pack_num
+    store('additional_qty', total, issue or 'Calculated: daily prorated forecasts for the inclusive period, rounded up to a pack multiple.')
     additional = results['additional_qty']
     lot = None
     if len(tpparams) != 1: issue = 'Exactly one matching TPHD plant record is required.'
     elif not str(tpparams[0].get('mrp', '')).strip(): issue = 'TPHD MRP type is missing.'
+    elif total is None:
+        issue = 'Prorated quantity is unavailable: ' + issue
     elif str(tpparams[0]['mrp']).strip().upper() == 'ND':
         if months is None: issue = 'Enter valid stock-out and projection end dates for projection months.'
-        else: lot = Decimal(months * 2); issue = 'Calculated from projection months × 2.'
+        else:
+            period_months = sum((Fraction((end_date.day if n == last else monthrange(n // 12, n % 12 + 1)[1]) - (start_date.day if n == first else 1) + 1, monthrange(n // 12, n % 12 + 1)[1]) for n in range(first, last + 1)), Fraction(0))
+            lots_fraction = period_months * 2
+            lot = Decimal(-(-lots_fraction.numerator // lots_fraction.denominator)); issue = 'Calculated from prorated months × 2, rounded up to a whole lot.'
     elif additional is None: issue = 'New Additional Qty is unavailable or invalid.'
     elif (lot_size := number(tpparams[0].get('lot'), positive=True)) is None: issue = 'TPHD lot size must be positive.'
     else: lot = (additional / lot_size).to_integral_value(rounding=ROUND_CEILING); issue = 'Calculated from quantity and TPHD lot size.'
