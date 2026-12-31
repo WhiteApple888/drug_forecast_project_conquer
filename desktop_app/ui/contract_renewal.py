@@ -1211,7 +1211,7 @@ class ContractRenewalPage(QWidget):
             self.settings_warning = 'Saved alert configuration is invalid; previous threshold settings are in use.'
         layout = QVBoxLayout(self); layout.setContentsMargins(24, 20, 24, 20); layout.setSpacing(8)
         layout.addWidget(label('WORKSPACE / MONITORING', 'eyebrow'))
-        layout.addWidget(label('Contract Renewal', 'pageTitle'))
+        layout.addWidget(label('Contract Renewal / Extension', 'pageTitle'))
         layout.addWidget(label('Review medications with consumption significantly above or below forecast.', 'muted', True))
         if self.settings_warning: layout.addWidget(label(self.settings_warning, 'muted', True))
         self.files = QFrame(); self.files.setObjectName('card'); files_layout = card_layout(self.files, 16, 10)
@@ -1261,6 +1261,7 @@ class ContractRenewalPage(QWidget):
         self.table.horizontalHeader().setMinimumSectionSize(160)
         self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         for i, width in enumerate((160, 300, 160, 220, 230, 200, 160, 230, 200, 160)): self.table.setColumnWidth(i, width)
+        self.table.horizontalHeader().moveSection(2, 0)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         fl.addWidget(self.table); layout.addWidget(frame, 1); layout.addStretch(0)
         self.search.textChanged.connect(self.filter_changed); self.year.currentIndexChanged.connect(self.refresh); self.scope.currentIndexChanged.connect(self.refresh)
@@ -1320,7 +1321,7 @@ class ContractRenewalPage(QWidget):
         if self.toast is not None: self.toast.deleteLater()
         toast = FittingToast(self, '', 1); self.toast = toast
         toast.destroyed.connect(lambda: setattr(self, 'toast', None) if self.toast is toast else None)
-        toast.title.setText(title); toast.message.setText(message); toast.detail.setText('Contract Renewal'); toast.stop.hide()
+        toast.title.setText(title); toast.message.setText(message); toast.detail.setText('Contract Renewal / Extension'); toast.stop.hide()
         if busy: toast.progress.setRange(0, 0)
         else: toast.progress.hide(); toast.timer.start(4500)
         toast.adjustSize(); toast.move(max(0, self.width() - toast.width() - 18), max(0, self.height() - toast.height() - 18)); toast.show(); toast.raise_()

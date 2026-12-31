@@ -46,7 +46,7 @@ class MainWindow(QMainWindow):
         side.addSpacing(20)
         self.side_section = label("WORKSPACE", "eyebrow"); side.addWidget(self.side_section); side.addSpacing(6)
         self.nav = []
-        self.nav_names = ("Data Preparation", "Data Warehouse", "Forecasting", "Metrics", "Hyperparameters", "Model Fitting", "Contract Renewal", "Alerts")
+        self.nav_names = ("Data Preparation", "Data Warehouse", "Forecasting", "Metrics", "Hyperparameters", "Model Fitting", "Contract Renewal / Extension", "Alerts")
         for index, text in enumerate(self.nav_names):
             button = QPushButton(text); button.setObjectName("navButton"); button.setCheckable(True)
             button.setToolTip(f"Open {text} (Alt+{index+1})")
@@ -74,6 +74,7 @@ class MainWindow(QMainWindow):
         self._renewal_forecast_pending = False
         self._renewal_forecast_loading = False
         self.contract_renewal.files_ready.connect(self._queue_renewal_forecast)
+        self.alerts.files_ready.connect(self._queue_renewal_forecast)
         self.catalog_controller = LocalForecastController(self)
         self.catalog_controller.result.connect(self._catalog_result)
         self.catalog_controller.outcome.connect(self._catalog_outcome)

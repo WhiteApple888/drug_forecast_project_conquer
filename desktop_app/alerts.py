@@ -24,6 +24,7 @@ class Medication:
     actuals: dict
     models: tuple[ForecastModel, ...]
     history: dict = field(default_factory=dict)
+    final_code: str = ''
 
 
 def valid(value):

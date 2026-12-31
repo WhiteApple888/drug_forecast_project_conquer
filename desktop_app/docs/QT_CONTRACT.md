@@ -19,7 +19,7 @@ MainWindow
 
 Load Latest loads the active saved forecasts for the implemented models, and both forecast actions are disabled during background work.
 
-Contract Renewal emits a files-ready signal after all three selected inputs validate, including when a valid input is replaced. MainWindow queues the same Load Latest operation on the existing local forecast worker, coalesces requests while another model or warehouse task is active, and keeps the user on the current page. Results and errors use the existing forecast and status paths; missing active forecasts are reported instead of running a new forecast.
+Contract Renewal / Extension emits a files-ready signal after all three selected inputs validate; Alerts emits it after its consumption file validates. This also applies to valid replacements. MainWindow queues the same Load Latest operation on the existing local forecast worker, coalesces requests while another model or warehouse task is active, and keeps the user on the current page. Results and errors use the existing forecast and status paths; missing active forecasts are reported instead of running a new forecast.
 
 
 Each compact comparison panel places the total for its selected loaded forecast beside the chart and hides it when no forecast is available. Unmodified charts grow to fill available vertical space; multiple rows share that space and scroll when their minimum heights exceed it.
@@ -146,8 +146,8 @@ Promoting a single chart to comparison retains its medication and model alongsid
 previous comparison panels. Panels draw from the same selected consumption and
 forecast calculation as the grid.
 
-The page displays file selection and missing-file guidance until both inputs are
-valid, then replaces the file cards with a Reselect files action. `FileSelectionOverlay`
+The page displays file selection and missing-file guidance until the consumption input is
+valid, then replaces the file card with a Reselect files action. `FileSelectionOverlay`
 shows the current names and replacement actions above a translucent backdrop; it
 owns no file state, and failed replacements retain the page's valid inputs.
 `InputLoader` runs CSV/Excel reading and validation in the global Qt thread
@@ -162,7 +162,7 @@ consumption months are included as recorded in comparisons and charts. Contract
 quantities are not used; forecast remaining means annual forecast less recorded
 consumption, not remaining contract quantity.
 
-Alerts configuration is owned by `AlertsPage` and stored as one versioned Qt setting, retaining the previous threshold settings on first use. A medication's explicit model identifier is shared by the table and all detail panels. Default model selection requires valid RMSE values with matching validation periods and forecast horizons; if no recommendation can be established, the forecast is unavailable until a model is selected. An unavailable saved model remains configured and falls back to the default recommendation when one exists. The Thresholds dialog previews and confirms a complete configuration replacement; exported files use medication and model identifiers. The page records the last imported file and time, and reports persistence errors. Configuration files are local; there is no synchronization. Configuration files are small local JSON files read and written by the dialog; consumption and contract files continue to load in the existing thread-pool workers.
+Alerts configuration is owned by `AlertsPage` and stored as one versioned Qt setting, retaining the previous threshold settings on first use. A medication's explicit model identifier is shared by the table and all detail panels. Default model selection requires valid RMSE values with matching validation periods and forecast horizons; if no recommendation can be established, the forecast is unavailable until a model is selected. An unavailable saved model remains configured and falls back to the default recommendation when one exists. The Thresholds dialog previews and confirms a complete configuration replacement; exported files use medication and model identifiers. The page records the last imported file and time, and reports persistence errors. Configuration files are local; there is no synchronization. Configuration files are small local JSON files read and written by the dialog; consumption files continue to load in the existing thread-pool workers.
 
 Forecasting chooses the lowest validation RMSE on first display of a medication's loaded results when the scored models have matching validation dates and forecast horizons. The user may switch models; the model card shows the selected RMSE and labels it lowest or not lowest with green or red text. When scores cannot be compared, the card reports that state without a ranking color.
 

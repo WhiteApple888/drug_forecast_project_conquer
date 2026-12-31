@@ -91,7 +91,7 @@ class AlertsUITest(unittest.TestCase):
         self.page = self.window.alerts
         self.settings_dir = tempfile.TemporaryDirectory(); self.page.settings = QSettings(str(Path(self.settings_dir.name) / 'alerts.ini'), QSettings.Format.IniFormat); self.page.overlay_state = None
         self.page.medications = sample_medications(); self.page.by_code = {m.code: m for m in self.page.medications}
-        self.page.contract_path = 'test-contract'; self.page.consumption_path = 'test-consumption'; self.page.forecast_results = {'fixture': {}}
+        self.page.consumption_path = 'test-consumption'; self.page.forecast_results = {'fixture': {}}
         self.page.year.addItem('2026', 2026); self.page.scope.setCurrentIndex(0); self.page.refresh()
 
     def tearDown(self):
@@ -109,7 +109,7 @@ class AlertsUITest(unittest.TestCase):
         def names(): return [self.page.proxy.index(i, 0).data() for i in range(self.page.proxy.rowCount())]
         self.assertEqual(names(), ['High', 'Alpha', 'Zed', 'Beta', 'Normal', 'Missing'])
         for row, color, prefix in [(0, '#a52632', '↗ +'), (3, '#795300', '↘ −'), (4, '#126b3d', '↗ +')]:
-            index = self.page.proxy.index(row, 5)
+            index = self.page.proxy.index(row, 4)
             self.assertTrue(index.data().startswith(prefix))
             self.assertEqual(index.data(Qt.ItemDataRole.ForegroundRole).name(), color)
             self.assertEqual(index.data(Qt.ItemDataRole.ToolTipRole), f"{self.page.model.rows[self.page.proxy.mapToSource(index).row()][2]['difference']:+,.2f} units")
@@ -123,7 +123,7 @@ class AlertsUITest(unittest.TestCase):
         self.assertEqual(self.page.toolbar_layout.direction(), QBoxLayout.Direction.TopToBottom)
         self.assertTrue(self.page.controls_widget.rect().contains(self.page.configure.geometry()))
         self.window.toggle_theme(); self.app.processEvents()
-        index = self.page.proxy.index(0, 6)
+        index = self.page.proxy.index(0, 5)
         state = index.data(); self.assertIn(state, StateBadgeDelegate.DARK_COLORS)
         image = QImage(220, 48, QImage.Format.Format_ARGB32); image.fill(Qt.GlobalColor.transparent)
         option = QStyleOptionViewItem(); option.rect = QRect(0, 0, 220, 48); option.widget = self.page.table
@@ -185,7 +185,7 @@ class AlertsUITest(unittest.TestCase):
     def test_threshold_override_persists_and_shows_normal(self):
         with tempfile.TemporaryDirectory() as directory:
             settings = QSettings(str(Path(directory) / 'alerts.ini'), QSettings.Format.IniFormat)
-            page = AlertsPage(settings=settings, medications=sample_medications()); page.contract_path = 'test-contract'; page.consumption_path = 'test-consumption'; page.forecast_results = {'fixture': {}}; page.scope.setCurrentIndex(1); page.show(); self.app.processEvents()
+            page = AlertsPage(settings=settings, medications=sample_medications()); page.consumption_path = 'test-consumption'; page.forecast_results = {'fixture': {}}; page.scope.setCurrentIndex(1); page.show(); self.app.processEvents()
             def edit_dialog():
                 dialog = next(w for w in self.app.topLevelWidgets() if isinstance(w, ThresholdDialog) and w.isVisible())
                 custom, spin = dialog.fields['DEMO-001']; custom.setChecked(True); spin.setValue(50); dialog.accept()

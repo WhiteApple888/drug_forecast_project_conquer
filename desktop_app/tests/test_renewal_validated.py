@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import QApplication
 
 from desktop_app.ui.contract_renewal import ContractRenewalPage, load_validated
@@ -62,6 +62,8 @@ class RenewalValidatedTests(unittest.TestCase):
             rows = load_validated(path)
             page = ContractRenewalPage(settings=QSettings(str(Path(directory) / 'settings.ini'), QSettings.Format.IniFormat))
             page.resize(1000, 700); page.show(); self.app.processEvents()
+            self.assertEqual(page.table.horizontalHeader().logicalIndex(0), 2)
+            self.assertEqual(page.model.headerData(2, Qt.Orientation.Horizontal), 'Final_Code')
             page.file_loaded(None, 'validated', str(path), rows, '')
             page.file_loaded(None, 'consumption', 'actual.csv', {}, '')
             page.file_loaded(None, 'past_12_months', 'report.xlsx', {'months': (), 'records': {}}, '')

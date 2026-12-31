@@ -3,11 +3,12 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import PropertyMock, patch
 
 from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QBoxLayout, QDoubleSpinBox, QPushButton
-from desktop_app.alert_inputs import load_consumption, load_contract
+from desktop_app.alert_inputs import load_consumption
 from desktop_app.alerts import Medication, sample_medications
 from desktop_app.ui.alerts import AlertsPage, ThresholdDialog
 
@@ -15,6 +16,26 @@ from desktop_app.ui.alerts import AlertsPage, ThresholdDialog
 class WorkflowTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls): cls.app = QApplication.instance() or QApplication([])
+
+    def test_loading_consumption_queues_latest_forecasts(self):
+        from desktop_app.fitting import LocalForecastController
+        from desktop_app.ui.main_window import MainWindow
+        window = MainWindow(); calls = []
+        self.assertEqual(window.nav_names[6], 'Contract Renewal / Extension')
+        window.navigate(7)
+        with patch.object(window, '_start_local', side_effect=lambda operation, inputs: calls.append(operation) or True):
+            with patch.object(LocalForecastController, 'busy', new_callable=PropertyMock, return_value=True):
+                window.alerts.file_loaded(None, 'consumption', 'actual.csv', {}, '')
+                self.assertTrue(window._renewal_forecast_pending)
+                self.assertEqual(calls, [])
+            window._local_stopped()
+            self.assertEqual(calls, ['load_forecasts'])
+            self.assertTrue(window._renewal_forecast_loading)
+            self.assertIs(window.pages.currentWidget(), window.alerts)
+            window._local_stopped()
+            window.alerts.file_loaded(None, 'consumption', 'bad.csv', None, 'Invalid file')
+            self.assertEqual(calls, ['load_forecasts'])
+        window.close(); self.app.processEvents()
 
     def test_file_cards_reflow_for_narrow_windows(self):
         page = AlertsPage(); page.resize(900, 700); page.show(); self.app.processEvents()
@@ -26,24 +47,26 @@ class WorkflowTest(unittest.TestCase):
 
     def test_selection_results_and_failed_replacement(self):
         with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder); contract = root / 'contract.csv'; actual = root / 'actual.csv'
-            contract.write_text('GPO_Key\nA\n'); actual.write_text('GPO_Key,Date,Consumption\nA,01/01/2026,12\n')
+            root = Path(folder); actual = root / 'actual.csv'
+            actual.write_text('GPO_Key,Date,Consumption,Final_Code\nA,01/01/2026,12,00123\n')
             page = AlertsPage(settings=QSettings(str(root / 'settings.ini'), QSettings.Format.IniFormat)); page.show(); self.app.processEvents()
             self.assertTrue(page.table_frame.isHidden())
             result = {'dates': ['2026-01-01'], 'values': [10], 'split': {'validation_start': '2025-01-01', 'validation_end': '2025-12-01'}, 'metrics': {'validation': {'tsb': {'rmse': 1}}}}
             page.set_forecasts({'tsb': {'A': result}})
-            page.file_loaded(None, 'contract', str(contract), load_contract(contract), '')
-            self.assertTrue(page.table_frame.isHidden())
             page.file_loaded(None, 'consumption', str(actual), load_consumption(actual), '')
             self.assertFalse(page.table_frame.isHidden()); self.assertTrue(page.files.isHidden()); self.assertEqual(page.model.rowCount(), 1)
             self.assertEqual(page.model.columnCount(), 7)
-            self.assertEqual(page.model.index(0, 5).data(), '↗ +20.00%')
-            self.assertEqual(page.model.index(0, 5).data(Qt.ItemDataRole.ToolTipRole), '+2.00 units')
+            self.assertEqual(page.table.horizontalHeader().logicalIndex(0), 6)
+            self.assertEqual(page.model.headerData(6, Qt.Orientation.Horizontal), 'Final_Code')
+            self.assertEqual(page.model.index(0, 6).data(), '00123')
+            page.search.setText('00123'); self.assertEqual(page.proxy.rowCount(), 1); page.search.clear()
+            self.assertEqual(page.model.index(0, 4).data(), '↗ +20.00%')
+            self.assertEqual(page.model.index(0, 4).data(Qt.ItemDataRole.ToolTipRole), '+2.00 units · Compared: Jan 2026')
             self.assertIsNone(page.findChild(QDoubleSpinBox, 'alertsThreshold'))
             self.assertGreaterEqual(page.table.columnWidth(0), 160)
-            self.assertIn('matching months', page.model.headerData(5, Qt.Orientation.Horizontal, Qt.ItemDataRole.ToolTipRole))
+            self.assertIn('matching months', page.model.headerData(4, Qt.Orientation.Horizontal, Qt.ItemDataRole.ToolTipRole))
             page.reselect.click(); self.app.processEvents(); overlay = page.files_overlay
-            self.assertIsNotNone(overlay); self.assertEqual(overlay.labels['consumption'].text(), actual.name); self.assertEqual(overlay.labels['contract'].text(), contract.name)
+            self.assertIsNotNone(overlay); self.assertEqual(overlay.labels['consumption'].text(), actual.name); self.assertEqual(set(overlay.labels), {'consumption'})
             page.file_loaded(None, 'consumption', 'invalid.csv', None, 'Invalid data')
             self.assertEqual(overlay.labels['consumption'].text(), actual.name); self.assertIn('Previous file retained', overlay.status.text())
             replacement = root / 'replacement.csv'; replacement.write_text('GPO_Key,Date,Consumption\nA,01/01/2026,13\n')
@@ -62,7 +85,7 @@ class WorkflowTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder); path = root / 'settings.ini'
             actual = root / 'actual.csv'; actual.write_text('GPO_Key,Date,Consumption\nA,01/01/2026,12\n')
-            page = AlertsPage(settings=QSettings(str(path), QSettings.Format.IniFormat)); page.contract_path = 'contract'; page.consumption_path = str(actual)
+            page = AlertsPage(settings=QSettings(str(path), QSettings.Format.IniFormat)); page.consumption_path = str(actual)
             page.consumption = load_consumption(actual)
             page.set_forecasts({'tsb': {'A': {'dates':['2026-01-01'], 'values':[10], 'split':{'validation_start':'2025-01-01','validation_end':'2025-12-01'}, 'metrics':{'validation':{'tsb':{'rmse': 1}}}}}})
             page.show(); self.app.processEvents(); self.assertEqual(page.model.rows[0][2]['state'], 'High Demand')
@@ -99,7 +122,7 @@ class WorkflowTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder); actual = root / 'actual.csv'; actual.write_text('GPO_Key,Date,Consumption\nA,01/01/2026,-9\n')
             page = AlertsPage(settings=QSettings(str(root / 'settings.ini'), QSettings.Format.IniFormat))
-            page.contract_path = 'contract'; page.consumption_path = str(actual); page.consumption = load_consumption(actual)
+            page.consumption_path = str(actual); page.consumption = load_consumption(actual)
             page.set_forecasts({'tsb': {'A': {'dates':['2026-01-01'], 'values':[10], 'split':{'validation_start':'2025-01-01','validation_end':'2025-12-01'}, 'metrics':{'validation':{'tsb':{'rmse': 1}}}}}})
             page.show(); self.app.processEvents(); row = page.model.rows[0]
             self.assertEqual((row[2]['consumed'], row[2]['state'], row[2]['percentage']), (-9, 'Low Demand', -190))
@@ -115,7 +138,7 @@ class WorkflowTest(unittest.TestCase):
             path = str(Path(folder) / 'settings.ini'); medications = sample_medications()
             def make_page():
                 page = AlertsPage(medications=medications, settings=QSettings(path, QSettings.Format.IniFormat))
-                page.contract_path = 'contract'; page.consumption_path = 'actual'; page.forecast_results = {'demo': {}}
+                page.consumption_path = 'actual'; page.forecast_results = {'demo': {}}
                 page.resize(1100, 800); page.show(); page.refresh(); self.app.processEvents(); return page
             page = make_page(); page.open_comparison(); overlay = page.overlay
             overlay.add_panel(medications[1]); overlay.panels[0].model.setCurrentIndex(1)
@@ -137,7 +160,7 @@ class WorkflowTest(unittest.TestCase):
     def test_single_chart_with_large_catalog_does_not_open_picker(self):
         medications = tuple(Medication(f'{i}-' + 'VERY LONG MEDICATION NAME ' * 4,
                             f'{i}-' + 'VERY LONG MEDICATION NAME ' * 4, None, {2026: (1,)}, ()) for i in range(200))
-        page = AlertsPage(medications=medications); page.resize(1100, 800); page.contract_path = 'contract'; page.consumption_path = 'actual'
+        page = AlertsPage(medications=medications); page.resize(1100, 800); page.consumption_path = 'actual'
         page.show(); page.refresh(); self.app.processEvents()
         index = page.proxy.index(20, 0); page.table.scrollTo(index); self.app.processEvents()
         QTest.mouseClick(page.table.viewport(), Qt.MouseButton.LeftButton, pos=page.table.visualRect(index).center()); self.app.processEvents()

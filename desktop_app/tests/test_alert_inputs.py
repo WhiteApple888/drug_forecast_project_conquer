@@ -20,6 +20,12 @@ class AlertInputsTest(unittest.TestCase):
             with self.subTest(csv=csv), self.assertRaises(ValueError):
                 self.load(csv)
 
+    def test_final_codes_preserve_text_and_are_attached_to_medications(self):
+        actual = self.load('GPO_Key,Date,Consumption,Final_Code\nA,01/01/2026,1,00012\nA,01/02/2026,2,00012\nA,01/03/2026,3,00013\n')
+        medications = build_medications(actual, {'tsb': {'B': {'dates': ['2026-01-01'], 'values': [1]}}})
+        self.assertEqual(medications[0].final_code, '00012; 00013')
+        self.assertEqual(medications[1].final_code, '')
+
     def test_negative_consumption_is_included_in_comparisons(self):
         data = self.load('GPO_Key,Date,Consumption\nA,01/01/2026,-9\n')
         self.assertEqual(data.negative_count, 1)

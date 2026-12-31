@@ -8,7 +8,10 @@ from .alerts import ForecastModel, Medication
 
 
 class ConsumptionData(dict):
-    negative_count = 0
+    def __init__(self):
+        super().__init__()
+        self.negative_count = 0
+        self.final_codes = {}
 
 
 def load_contract(path):
@@ -65,11 +68,15 @@ def load_consumption(path):
     if dates.isna().any() or not all(math.isfinite(v) for v in values):
         raise ValueError('Dates and consumption must be present and consumption must be finite.')
     observations = ConsumptionData()
-    for key, month, value in zip(keys, dates, values):
+    codes = frame[aliases['final_code']].fillna('').astype(str).str.strip() if 'final_code' in aliases else [''] * len(frame)
+    for key, month, value, code in zip(keys, dates, values, codes):
         series = observations.setdefault(key, {})
         if month in series:
             raise ValueError(f'Duplicate consumption for {key} in {month}; resolve the duplicate rows in the file.')
         series[month] = value
+        if code:
+            item_codes = observations.final_codes.setdefault(key, [])
+            if code not in item_codes: item_codes.append(code)
         if value < 0: observations.negative_count += 1
     return observations
 
@@ -111,5 +118,5 @@ def build_medications(consumption, forecast_results):
             bounds = (min(m.year * 12 + m.month - 1 for m in months), max(m.year * 12 + m.month - 1 for m in months)) if months else None
             models.setdefault(key, []).append(ForecastModel(model_id, rmse, _years(months), validation_period, len(data['dates']) or None, bounds))
     return tuple(Medication(key, key, None, _years(consumption.get(key, {})), tuple(models.get(key, ())),
-                            _years(consumption.get(key, {})))
+                            _years(consumption.get(key, {})), '; '.join(getattr(consumption, 'final_codes', {}).get(key, ())))
                  for key in sorted(set(consumption) | set(models)))

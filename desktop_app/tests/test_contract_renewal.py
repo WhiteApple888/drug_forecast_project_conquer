@@ -13,8 +13,8 @@ def test_renewal_navigation_and_controls(tmp_path, monkeypatch):
     window.show()
     app.processEvents()
     renewal, alerts = window.contract_renewal, window.alerts
-    assert window.nav_names[-2:] == ('Contract Renewal', 'Alerts')
-    for index, page, title in ((6, renewal, 'Contract Renewal'), (7, alerts, 'Alerts')):
+    assert window.nav_names[-2:] == ('Contract Renewal / Extension', 'Alerts')
+    for index, page, title in ((6, renewal, 'Contract Renewal / Extension'), (7, alerts, 'Alerts')):
         window.nav[index].click()
         app.processEvents()
         assert window.pages.currentWidget() is page
@@ -26,7 +26,6 @@ def test_renewal_navigation_and_controls(tmp_path, monkeypatch):
     for page in (renewal, alerts):
         page.set_forecasts({'tsb': {'1-First': result}})
         page.file_loaded(None, 'consumption', str(actual), load_consumption(actual), '')
-    alerts.file_loaded(None, 'contract', 'contract.csv', None, '')
     renewal.file_loaded(None, 'validated', 'preparation.xlsx', [(('A', 'First', '', '', '12', '2026', '100', '', '', ''), '1')], '')
     renewal.file_loaded(None, 'past_12_months', 'report.xlsx', {'months': (), 'records': {}}, '')
     assert renewal.model.index(0, 6).data() == '100'
